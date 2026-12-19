@@ -196,7 +196,7 @@
     return `<button class="event" data-act="event-edit" data-id="${e.id}" data-occ="${e._occ || ''}">
       <div class="time"><b>${esc(isMulti(e) ? '여러 날' : e.start || '종일')}</b><span>${esc(isMulti(e) ? '' : e.end || '')}</span></div>
       <div class="bar"></div>
-      <div class="body"><div class="title">${esc(e.title)}</div>
+      <div class="body"><div class="title">${esc(e.title)}</div>${memoLine(e.memo)}
         <div class="meta"><span class="chip c-${catKey(e.cat)}">${esc(e.cat)}</span>${isMulti(e) ? `<span>${esc(spanText(e))}</span>` : ''}${isRep(e) ? `<span>${esc(repText(e))}</span>` : ''}${e.place ? `<span>${esc(e.place)}</span>` : ''}</div></div>
     </button>`;
   }
@@ -280,8 +280,14 @@
     if (isRep(x)) bits.push(esc(repText(x)));
     return bits.length ? `<span class="todo-meta">${bits.join(' · ')}</span>` : '';
   }
-  function todoRow(x, d) {
-    return `<div class="todo-wrap todo-row ${x.done ? 'done' : ''}"><button class="todo-tick" data-act="todo-toggle" data-id="${x.id}" data-occ="${x._occ || ''}" aria-pressed="${!!x.done}" aria-label="${esc(x.title)} ${x.done ? '안 한 걸로 돌리기' : '끝냈어요'}"><span class="check">${CHECK}</span></button><button class="txt" data-act="todo-edit" data-id="${x.id}" data-occ="${x._occ || ''}">${esc(x.title)}${todoMeta(x, d)}</button></div>`;
+  // 작은 할 일: 반복 할 일은 날마다 따로 체크해요 (subOn)
+  const subs = (x) => (Array.isArray(x.subs) ? x.subs : []);
+  const subDone = (x, sb) => (x._occ ? !!((x.subOn || {})[x._occ] || {})[sb.id] : !!sb.done);
+  const memoLine = (m) => (m ? `<span class="memo-line">${esc(String(m).split('\n')[0])}</span>` : '');
+  function todoRow(x, d, compact) {
+    const ss = subs(x); const n = ss.filter((sb) => subDone(x, sb)).length;
+    const list = ss.length && !compact ? `<div class="subs">${ss.map((sb) => { const on = subDone(x, sb); return `<button class="sub ${on ? 'on' : ''}" data-act="sub-toggle" data-id="${x.id}" data-sid="${sb.id}" data-occ="${x._occ || ''}" aria-pressed="${on}"><span class="sub-box">${on ? CHECK : ''}</span><span class="sub-t">${esc(sb.title)}</span></button>`; }).join('')}</div>` : '';
+    return `<div class="todo-wrap todo-row ${x.done ? 'done' : ''}"><button class="todo-tick" data-act="todo-toggle" data-id="${x.id}" data-occ="${x._occ || ''}" aria-pressed="${!!x.done}" aria-label="${esc(x.title)} ${x.done ? '안 한 걸로 돌리기' : '끝냈어요'}"><span class="check">${CHECK}</span></button><div class="todo-main"><button class="txt" data-act="todo-edit" data-id="${x.id}" data-occ="${x._occ || ''}">${esc(x.title)}${ss.length && compact ? `<span class="sub-count">${n}/${ss.length}</span>` : ''}${memoLine(x.memo)}${todoMeta(x, d)}</button>${list}</div></div>`;
   }
   const leftText = (xs) => { const n = xs.filter((x) => !x.done).length; return xs.length ? (n ? n + '개 남음' : '다 했어요') : ''; };
   function dayTodos(d) {
@@ -296,7 +302,7 @@
       const q = QUADS[qi]; const its = items.filter((x) => (x.quad || 0) === qi);
       return `<div class="quad c-q${qi}">
         <div class="row" style="align-items:flex-start"><div class="q-title">${q.title.replace(/i/g, '<span class="fat-i">i</span>')}</div><span class="q-left">${leftText(its)}</span></div>
-        <div>${its.map((x) => todoRow(x, d)).join('')}</div>
+        <div>${its.map((x) => todoRow(x, d, true)).join('')}</div>
         <button class="q-add" data-act="todo-new" data-quad="${qi}">+ 추가</button>
       </div>`;
     };
@@ -559,12 +565,13 @@
       <div class="field-row"><label class="field"><span>시작 날짜</span><input type="date" name="date" value="${e.date}" required></label><label class="field"><span>끝 날짜</span><input type="date" name="endDate" value="${esc(isMulti(e) ? e.endDate : '')}"></label></div>
       <div class="field-row"><label class="field"><span>시작</span><input type="time" name="start" value="${esc(e.start)}"></label><label class="field"><span>끝</span><input type="time" name="end" value="${esc(e.end)}"></label></div>
       <label class="field"><span>장소</span><input name="place" value="${esc(e.place)}" autocomplete="off"></label>
+      <label class="field"><span>메모</span><textarea name="memo" rows="2" placeholder="준비할 것, 주소, 연락처 같은 걸 적어 두세요">${esc(e.memo || '')}</textarea></label>
       ${repField(e)}
       <div class="field"><span>카테고리</span>${catOptions(e.cat)}</div>
       ${skipBtn(e, occ, '일정')}`,
       (f) => {
         if (!f.title.trim()) return false;
-        const v = { title: f.title.trim(), date: f.date, endDate: f.endDate && f.endDate > f.date ? f.endDate : '', start: f.start, end: f.end, place: f.place.trim(), cat: f.cat || '기본', repeat: readRep(f, f.date) };
+        const v = { title: f.title.trim(), date: f.date, endDate: f.endDate && f.endDate > f.date ? f.endDate : '', start: f.start, end: f.end, place: f.place.trim(), memo: (f.memo || '').trim(), cat: f.cat || '기본', repeat: readRep(f, f.date) };
         if (f.endDate && f.endDate < f.date) { alert('끝 날짜가 시작 날짜보다 빨라요.'); return false; }
         if (isNew) db.events.push(Object.assign({ id: uid() }, v)); else Object.assign(e, v);
         if (!isRep(e) || !occ) { ui.picked = v.date; ui.calDay = v.date; ui.calMonth = v.date.slice(0, 7); }
@@ -572,6 +579,14 @@
       isNew ? null : () => { tomb(e.id); db.events = db.events.filter((x) => x.id !== e.id); }, isRep(e) ? '반복 일정 전체를 삭제할까요?' : '');
     sheetCtx = { item: e, occ }; repSync();
   }
+  const subLine = (sb) => `<div class="sub-line" data-sid="${sb.id}"><input value="${esc(sb.title)}" placeholder="작은 할 일" autocomplete="off" aria-label="작은 할 일"><button type="button" class="icon-btn sub-x" data-act="sub-x" aria-label="이 작은 할 일 빼기"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>`;
+  function addSubLine(after) {
+    const box = document.getElementById('subs-edit'); if (!box) return;
+    const t = document.createElement('div'); t.innerHTML = subLine({ id: uid(), title: '' }); const line = t.firstChild;
+    if (after && after.nextSibling) box.insertBefore(line, after.nextSibling); else box.appendChild(line);
+    line.querySelector('input').focus();
+  }
+  sheetForm.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && !ev.isComposing && ev.target.closest('.sub-line')) { ev.preventDefault(); addSubLine(ev.target.closest('.sub-line')); } });
   function todoSheet(x, quad, occ) {
     const isNew = !x; x = x || { title: '', cat: tcats()[0].name, quad: quad || 0, slot: '오전', date: ui.todoDay, due: '' };
     openSheet(isNew ? '할 일 추가' : '할 일 고치기', `
@@ -579,13 +594,17 @@
       <div class="field-row"><label class="field"><span>할 날</span><input type="date" name="date" value="${esc(x.date || '')}"></label><label class="field"><span>마감</span><input type="date" name="due" value="${esc(x.due || '')}"></label></div>
       <div class="field"><span>어디에 둘까요?</span><div class="opt-grid">${QUADS.map((q, i) => `<label><input type="radio" name="quad" value="${i}" ${i === (x.quad || 0) ? 'checked' : ''}><span>${q.title}</span></label>`).join('')}</div></div>
       <div class="field"><span>언제 할까요?</span><div class="opt-grid">${SLOTS.map((s) => `<label><input type="radio" name="slot" value="${s.name}" ${s.name === slotOf(x) ? 'checked' : ''}><span>${s.name}</span></label>`).join('')}</div></div>
+      <div class="field"><span>작은 할 일</span><div class="subs-edit" id="subs-edit">${subs(x).map(subLine).join('')}</div><button type="button" class="bag-item bag-add sub-add" data-act="sub-add">+ 작은 할 일</button></div>
+      <label class="field"><span>메모</span><textarea name="memo" rows="2" placeholder="필요한 내용을 적어 두세요">${esc(x.memo || '')}</textarea></label>
       ${repField(Object.assign({}, x, { date: x.date || ui.todoDay }))}
       <div class="field"><span>카테고리</span>${catOptions(x.cat, 't')}</div>
       ${skipBtn(x, occ, '할 일')}`,
       (f) => {
         if (!f.title.trim()) return false;
         const rep = readRep(f, f.date || ui.todoDay);
-        const v = { title: f.title.trim(), date: f.date || (rep ? ui.todoDay : ''), due: rep ? '' : f.due || '', quad: Number(f.quad || 0), slot: f.slot || '오전', cat: f.cat || tcats()[0].name, repeat: rep };
+        const old = new Map(subs(x).map((sb) => [sb.id, sb]));
+        const ss = [...sheetForm.querySelectorAll('.sub-line')].map((el) => ({ id: el.dataset.sid, title: el.querySelector('input').value.trim() })).filter((sb) => sb.title).map((sb) => ({ id: sb.id, title: sb.title, done: !!(old.get(sb.id) || {}).done }));
+        const v = { title: f.title.trim(), date: f.date || (rep ? ui.todoDay : ''), due: rep ? '' : f.due || '', quad: Number(f.quad || 0), slot: f.slot || '오전', cat: f.cat || tcats()[0].name, repeat: rep, memo: (f.memo || '').trim(), subs: ss };
         if (isNew) db.todos.push(Object.assign({ id: uid(), done: false }, v)); else Object.assign(x, v);
         if (v.date && !(rep && occ)) ui.todoDay = v.date;
       },
@@ -686,6 +705,9 @@
       case 'todo-day': { const st = Number(el.dataset.step); ui.todoDay = st === 0 ? today() : addDays(ui.todoDay, st); break; }
       case 'todo-toggle': { const x = find(db.todos); const o = el.dataset.occ; if (o && isRep(x)) { x.doneOn = Object.assign({}, x.doneOn); if (x.doneOn[o]) delete x.doneOn[o]; else x.doneOn[o] = true; } else x.done = !x.done; save(); break; }
       case 'todo-edit': todoSheet(find(db.todos), null, el.dataset.occ); return;
+      case 'sub-add': addSubLine(); return;
+      case 'sub-x': el.closest('.sub-line').remove(); return;
+      case 'sub-toggle': { const x = find(db.todos); const sb = subs(x).find((k) => k.id === el.dataset.sid); if (!sb) return; const o = el.dataset.occ; if (o && isRep(x)) { x.subOn = Object.assign({}, x.subOn); const m = x.subOn[o] = Object.assign({}, x.subOn[o]); if (m[sb.id]) delete m[sb.id]; else m[sb.id] = true; } else sb.done = !sb.done; save(); break; }
       case 'occ-skip': { const x = sheetCtx && sheetCtx.item; const o = sheetCtx && sheetCtx.occ; if (!x || !o) return; x.skip = (x.skip || []).filter((d) => d !== o).concat(o); if (x.doneOn) delete x.doneOn[o]; save(); sheet.close(); break; }
       case 'todo-new': todoSheet(null, Number(el.dataset.quad)); return;
       case 'todo-clear': if (!confirm('끝낸 일을 모두 지울까요?')) return; db.todos.filter((x) => x.done).forEach((x) => tomb(x.id)); db.todos = db.todos.filter((x) => !x.done); save(); break;
