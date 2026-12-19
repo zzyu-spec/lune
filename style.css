@@ -19,16 +19,16 @@
 /* 겨울 쿨 딥 · 다크 */
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #101016; --surface: #1B1B24; --ink: #F1F0F6; --muted: #A4A3B5; --line: #2A2A36; --soft: #24242F;
+    --bg: #0E1120; --surface: #181C2E; --ink: #F1F0F6; --muted: #A3A8BE; --line: #262B40; --soft: #1F2336;
     --accent: #7E3360; --on-accent: #FFFFFF; --accent-text: #D9C3DD; --accent-tint: #33223A;
-    --strong: #7E3360; --on-strong: #FFFFFF; --nav-bg: rgba(22,22,30,0.94); --shadow: none;
+    --strong: #7E3360; --on-strong: #FFFFFF; --nav-bg: rgba(18,21,38,0.94); --shadow: none;
     --sun: #F09AAE; --sat: #9DB8F0;
     --lecture-bg: #1F2B45; --lecture-fg: #A9C0F2; --lecture-dot: #6F92DA;
     --job-bg: #183329; --job-fg: #8FD8BA; --job-dot: #4FB58C;
     --club-bg: #17323A; --club-fg: #8DD3E0; --club-dot: #4AAFC2;
     --meet-bg: #3B1E2B; --meet-fg: #F3A9C4; --meet-dot: #D96D96;
     --otk-bg: #2D2244; --otk-fg: #CBB0F2; --otk-dot: #9C78DB;
-    --basic-bg: #272833; --basic-fg: #C6C8D6; --basic-dot: #8D90A6;
+    --basic-bg: #232838; --basic-fg: #C6C8D6; --basic-dot: #8D90A6;
     color-scheme: dark;
   }
 }
