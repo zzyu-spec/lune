@@ -428,6 +428,21 @@
 
   // ---------- 그리기 ----------
   const VIEWS = { today: viewToday, calendar: viewCalendar, todo: viewTodo, routine: viewRoutine, diary: viewDiary, settings: viewSettings, login: viewLogin };
+  // 느좋체는 : · – ~ / 가 숫자보다 낮게 앉아서, 글자 높이 가운데로 살짝 올려요
+  const PUNCT = { ':': '-0.1em', '·': '-0.045em', '–': '-0.05em', '-': '-0.05em', '~': '-0.07em', '/': '-0.035em' };
+  function liftPunct(root) {
+    if (!root || !document.createTreeWalker) return;
+    const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, { acceptNode: (n) => (/[:·–~\/-]/.test(n.nodeValue) && n.parentElement && !n.parentElement.closest('input, textarea, select, option, script, style, svg, .pc') ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT) });
+    const list = []; while (w.nextNode()) list.push(w.currentNode);
+    for (const n of list) {
+      const frag = document.createDocumentFragment();
+      n.nodeValue.split(/([:·–~\/-])/).forEach((part) => {
+        if (!part) return;
+        if (PUNCT[part]) { const sp = document.createElement('span'); sp.className = 'pc'; sp.style.top = PUNCT[part]; sp.textContent = part; frag.appendChild(sp); } else frag.appendChild(document.createTextNode(part));
+      });
+      n.replaceWith(frag);
+    }
+  }
   function render() {
     let t = VIEWS[tab()] ? tab() : 'today';
     if (cloud().state === 'signedOut' && !localStorage.getItem('lune:local') && t !== 'login') t = 'login';
@@ -439,6 +454,7 @@
     fab.setAttribute('aria-label', { today: '일정 추가', calendar: '일정 추가', todo: '할 일 추가', routine: '루틴 추가' }[t] || '추가하기');
     document.querySelector('.tabbar').hidden = t === 'login';
     if (t === 'diary') paintPhotos();
+    liftPunct(app);
     document.title = { today: '오늘', calendar: '캘린더', todo: '할 일', routine: '루틴', diary: '일기', settings: '설정', login: '로그인' }[t] + ' · lune';
   }
   window.addEventListener('hashchange', () => { render(); window.scrollTo(0, 0); });
@@ -453,6 +469,7 @@
   function openSheet(title, html, save, del) {
     document.getElementById('sheet-title').textContent = title;
     sheetBody.innerHTML = html;
+    liftPunct(sheetBody);
     onSave = save; onDelete = del || null;
     sheetDel.hidden = !del;
     sheet.showModal();
