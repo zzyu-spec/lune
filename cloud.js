@@ -65,9 +65,20 @@ async function start() {
     }
     cloud.sync = '동기화됨';
     listen();
+    await fixCatsOnce();
     await push();
   } catch (e) { cloud.sync = message(e); }
   emit();
+}
+// 예전에 한데 섞여 들어온 카테고리를 하루결 목록대로 한 번 나눠요 (하루결은 읽기만 해요)
+async function fixCatsOnce() {
+  if ((app().get().catFix || 0) >= 1) return;
+  try {
+    const snap = await sdk.getDocFromServer(sdk.doc(fdb, 'users', auth.currentUser.uid, 'planner', 'current'));
+    if (!snap.exists()) return;
+    const s = decodeKeys(snap.data()).snapshot || {};
+    app().fixCats(s);
+  } catch (e) { /* 다음에 다시 해요 */ }
 }
 function listen() {
   if (unsubscribe) unsubscribe();

@@ -64,6 +64,7 @@
     const keep = new Set([...(v.events || []), ...(v.routines || [])].map((x) => x.cat).concat(DEFAULT_CATS.map((c) => c.name)));
     const left = (v.categories || []).filter((c) => keep.has(c.name) || !used.includes(c.name));
     if (left.length) v.categories = left;
+    v.catRev = Date.now();
   }
   function save(notify = true) { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) { alert('저장 공간이 부족해서 저장하지 못했어요.'); } if (notify) window.dispatchEvent(new CustomEvent('lune-saved')); }
   const tomb = (id) => { db.deleted[id] = Date.now(); };
@@ -520,12 +521,14 @@
         if (!db[field] || !db[field].length) db[field] = (isT ? DEFAULT_TCATS : DEFAULT_CATS).map((x) => Object.assign({}, x));
         const list = db[field];
         if (list.some((x, j) => x.name === name && j !== i)) { alert('같은 이름의 카테고리가 이미 있어요.'); return false; }
+        db.catRev = Date.now();
         if (isNew) { list.push({ name, color: okColor(f.color) }); return; }
         const old = list[i].name;
         list[i] = { name, color: okColor(f.color) };
         if (old !== name) for (const arr of arrs()) arr.forEach((x) => { if (x.cat === old) x.cat = name; });
       },
       isNew || catList(kind).length <= 1 ? null : () => {
+        db.catRev = Date.now();
         const list = db[field]; const old = list[i].name; list.splice(i, 1);
         const to = list[0].name;
         for (const arr of arrs()) arr.forEach((x) => { if (x.cat === old) x.cat = to; });
@@ -751,12 +754,23 @@
       out[key] = m;
     }
     out.diary = Object.assign({}, remote.diary || {}, local.diary || {});
-    const cm = new Map();
-    [...(remote.categories || []), ...(local.categories || [])].forEach((c) => c && c.name && cm.set(c.name, c));
-    out.categories = cm.size ? [...cm.values()] : DEFAULT_CATS.map((c) => Object.assign({}, c));
-    const tm = new Map();
-    [...(remote.todoCats || []), ...(local.todoCats || [])].forEach((c) => c && c.name && tm.set(c.name, c));
-    if (tm.size) out.todoCats = [...tm.values()]; else { delete out.todoCats; splitCats(out); }
+    // 카테고리 목록은 더 나중에 고친 쪽을 그대로 써요 (합치면 지운 카테고리가 되살아나요)
+    const lr = local.catRev || 0, rr = remote.catRev || 0;
+    if (lr !== rr) {
+      const w = lr > rr ? local : remote;
+      out.categories = Array.isArray(w.categories) && w.categories.length ? w.categories : DEFAULT_CATS.map((c) => Object.assign({}, c));
+      if (Array.isArray(w.todoCats) && w.todoCats.length) out.todoCats = w.todoCats; else { delete out.todoCats; splitCats(out); }
+      out.catRev = Math.max(lr, rr);
+      out.catFix = w.catFix || 0;
+    } else {
+      const cm = new Map();
+      [...(remote.categories || []), ...(local.categories || [])].forEach((c) => c && c.name && cm.set(c.name, c));
+      out.categories = cm.size ? [...cm.values()] : DEFAULT_CATS.map((c) => Object.assign({}, c));
+      const tm = new Map();
+      [...(remote.todoCats || []), ...(local.todoCats || [])].forEach((c) => c && c.name && tm.set(c.name, c));
+      if (tm.size) out.todoCats = [...tm.values()]; else { delete out.todoCats; splitCats(out); }
+      out.catRev = lr; out.catFix = Math.max(local.catFix || 0, remote.catFix || 0);
+    }
     return out;
   }
   const HARU_MOOD = { 행복함: '최고', 즐거움: '최고', 설렘: '최고', 뿌듯함: '최고', 평온함: '좋음', 피곤함: '지침', 졸림: '지침', 우울함: '우울', 슬픔: '우울', 불안함: '우울', 스트레스: '우울', 화남: '우울' };
@@ -869,6 +883,7 @@
     // 할 일에만 쓰이던 이름이 일정 카테고리에 남아 있으면 지워요
     const evUsed = new Set(ev.map((x) => x.cat).concat(db.events.filter((x) => x.from !== 'haru').map((x) => x.cat), db.routines.map((x) => x.cat), evCats.map((c) => c && c.name)));
     db.categories = db.categories.filter((c) => evUsed.has(c.name) || DEFAULT_CATS.some((d) => d.name === c.name));
+    db.catRev = Date.now(); db.catFix = 1;
     // 다시 가져오면 하루결에서 온 일정·할 일은 새 내용으로 바꿔요 (lune에서 끝낸 표시는 그대로)
     const replaceHaru = (arr, add) => {
       const old = new Map(arr.filter((x) => x.from === 'haru').map((x) => [x.id, x]));
@@ -884,7 +899,38 @@
     save();
     return { replacedEvents: before.e, replacedTodos: before.t, events: ev.length, todos: todos.length, routines: db.routines.length - before.r, diary: Object.keys(diary).length, cats: db.categories.length, tcats: db.todoCats.length, src, expanded: ev.length, totalTodos: todos.length, totalEvents: ev.length };
   }
+  // 하루결의 일정 카테고리·할 일 카테고리 목록을 보고, 지금 기록의 카테고리를 제자리로 나눠요
+  function fixCats(s) {
+    const isHex = (c) => /^#[0-9a-fA-F]{6}$/.test(c || '');
+    const evList = (Array.isArray(s.eventCategories) ? s.eventCategories : []).filter((c) => c && c.name);
+    const secs = (Array.isArray(s.sections) ? s.sections : []).map((n) => (typeof n === 'string' ? n : n && n.name)).filter(Boolean);
+    const sc = s.sectionColors && typeof s.sectionColors === 'object' ? s.sectionColors : {};
+    const PAL = ['#527d91', '#9775a1', '#a57b38', '#578371', '#aa6b73'];
+    const tDef = String(s.todoDefaultSectionName || '').trim() || '기본';
+    const evNames = new Set(evList.map((c) => c.name));
+    const tNames = new Set(secs.concat(tDef));
+    const all = new Map([...cats(), ...tcats()].map((c) => [c.name, c]));
+    const evUsed = new Set(db.events.map((x) => x.cat).concat(db.routines.map((x) => x.cat)));
+    const tUsed = new Set(db.todos.map((x) => x.cat));
+    const ev = [], seenE = new Set();
+    const addE = (n, col) => { if (!n || seenE.has(n)) return; seenE.add(n); ev.push({ name: n, color: isHex(col) ? col : okColor((all.get(n) || {}).color) }); };
+    evList.forEach((c) => addE(c.name, c.color));
+    cats().forEach((c) => { if (evUsed.has(c.name) || (!tNames.has(c.name) && !tUsed.has(c.name))) addE(c.name, c.color); });
+    [...evUsed].forEach((n) => addE(n));
+    const td = [], seenT = new Set();
+    const addT = (n) => { if (!n || seenT.has(n)) return; seenT.add(n); const col = isHex(sc[n]) ? sc[n] : n === tDef && isHex(s.todoDefaultSectionColor) ? s.todoDefaultSectionColor : secs.includes(n) ? PAL[secs.indexOf(n) % 5] : okColor((all.get(n) || {}).color); td.push({ name: n, color: col }); };
+    secs.forEach(addT);
+    if (tUsed.has(tDef)) addT(tDef);
+    tcats().forEach((c) => { if (!evNames.has(c.name) || tUsed.has(c.name)) addT(c.name); });
+    [...tUsed].forEach(addT);
+    db.categories = ev.length ? ev : DEFAULT_CATS.map((c) => Object.assign({}, c));
+    db.todoCats = td.length ? td : DEFAULT_TCATS.map((c) => Object.assign({}, c));
+    db.catRev = Date.now(); db.catFix = 1;
+    save(); render();
+    return { events: db.categories.length, todos: db.todoCats.length };
+  }
   window.luneApp = {
+    fixCats,
     get: () => JSON.parse(JSON.stringify(db)),
     replace: (data, notify) => { db = Object.assign(blank(), data); if (!(Array.isArray(data.todoCats) && data.todoCats.length)) { delete db.todoCats; splitCats(db); } save(notify !== false && notify); if (!sheet.open) render(); },
     merge: mergeData,
