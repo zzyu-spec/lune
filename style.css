@@ -324,3 +324,10 @@ body { font-family: 'SUITNum', 'Paperlogy', -apple-system, 'Apple SD Gothic Neo'
 .sub-line input { flex: 1; height: 42px; }
 .sub-x { width: 36px; height: 36px; flex-shrink: 0; }
 .sub-add { align-self: flex-start; }
+.subs { margin-top: -4px; }
+/* 날짜 옮기기 */
+.move-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.move-pick { position: relative; overflow: hidden; }
+.move-pick input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
+.toast { position: fixed; left: 50%; bottom: calc(96px + env(safe-area-inset-bottom)); transform: translate(-50%, 12px); background: var(--strong); color: var(--on-strong); padding: 11px 18px; border-radius: 22px; font-size: 14px; opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; z-index: 50; white-space: nowrap; box-shadow: var(--shadow); }
+.toast.show { opacity: 1; transform: translate(-50%, 0); }

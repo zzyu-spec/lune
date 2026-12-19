@@ -587,6 +587,29 @@
     line.querySelector('input').focus();
   }
   sheetForm.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && !ev.isComposing && ev.target.closest('.sub-line')) { ev.preventDefault(); addSubLine(ev.target.closest('.sub-line')); } });
+  // 할 일 날짜 옮기기 · 다음에 또 하기 (반복 할 일은 그날 것만 옮겨요)
+  function moveField(x, occ) {
+    const from = occ || x.date || today(); const tmr = addDays(today(), 1);
+    return `<div class="field"><span>${isRep(x) ? esc(label(from)) + ' 할 일 옮기기' : '날짜 옮기기'}</span><div class="move-row">
+      ${from !== tmr ? '<button type="button" class="bag-item" data-act="todo-move" data-to="' + tmr + '">내일로</button>' : ''}
+      <label class="bag-item move-pick">다른 날로<input type="date" data-move="move" value="${from}" aria-label="옮길 날짜 고르기"></label>
+      <label class="bag-item move-pick">다음에 또 하기<input type="date" data-move="copy" value="${addDays(from, 1)}" aria-label="또 할 날짜 고르기"></label>
+    </div></div>`;
+  }
+  function moveTodo(mode, to) {
+    const x = sheetCtx && sheetCtx.item; if (!x || !/^\d{4}-\d{2}-\d{2}$/.test(to)) return;
+    const occ = sheetCtx.occ;
+    const copy = { id: uid(), done: false, title: x.title, memo: x.memo || '', cat: x.cat, quad: x.quad || 0, slot: x.slot, date: to, due: '', subs: subs(x).map((sb) => ({ id: uid(), title: sb.title, done: false })) };
+    if (mode === 'copy') db.todos.push(copy);
+    else if (isRep(x)) { const o = occ || x.date; x.skip = (x.skip || []).filter((d) => d !== o).concat(o); if (x.doneOn) delete x.doneOn[o]; db.todos.push(copy); }
+    else { x.date = to; if (x.due && x.due < to) x.due = ''; }
+    save(); sheet.close(); render();
+    toast(esc(label(to)) + (mode === 'copy' ? '에 또 넣었어요' : '로 옮겼어요'));
+  }
+  function toast(html) {
+    let t = document.getElementById('toast'); if (!t) { t = document.createElement('div'); t.id = 'toast'; t.className = 'toast'; t.setAttribute('role', 'status'); document.body.appendChild(t); }
+    t.innerHTML = html; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 2200);
+  }
   function todoSheet(x, quad, occ) {
     const isNew = !x; x = x || { title: '', cat: tcats()[0].name, quad: quad || 0, slot: '오전', date: ui.todoDay, due: '' };
     openSheet(isNew ? '할 일 추가' : '할 일 고치기', `
@@ -598,6 +621,7 @@
       <label class="field"><span>메모</span><textarea name="memo" rows="2" placeholder="필요한 내용을 적어 두세요">${esc(x.memo || '')}</textarea></label>
       ${repField(Object.assign({}, x, { date: x.date || ui.todoDay }))}
       <div class="field"><span>카테고리</span>${catOptions(x.cat, 't')}</div>
+      ${isNew ? '' : moveField(x, occ)}
       ${skipBtn(x, occ, '할 일')}`,
       (f) => {
         if (!f.title.trim()) return false;
@@ -685,7 +709,7 @@
 
   // ---------- 누르기 ----------
   document.addEventListener('click', (ev) => {
-    const jump = ev.target.closest('input[data-jump]');
+    const jump = ev.target.closest('input[data-jump], input[data-move]');
     if (jump) { try { if (jump.showPicker) jump.showPicker(); } catch (e) { /* 휴대폰은 바로 열려요 */ } return; }
     const el = ev.target.closest('[data-act]'); if (!el) return;
     const a = el.dataset.act, id = el.dataset.id;
@@ -705,6 +729,7 @@
       case 'todo-day': { const st = Number(el.dataset.step); ui.todoDay = st === 0 ? today() : addDays(ui.todoDay, st); break; }
       case 'todo-toggle': { const x = find(db.todos); const o = el.dataset.occ; if (o && isRep(x)) { x.doneOn = Object.assign({}, x.doneOn); if (x.doneOn[o]) delete x.doneOn[o]; else x.doneOn[o] = true; } else x.done = !x.done; save(); break; }
       case 'todo-edit': todoSheet(find(db.todos), null, el.dataset.occ); return;
+      case 'todo-move': moveTodo('move', el.dataset.to); return;
       case 'sub-add': addSubLine(); return;
       case 'sub-x': el.closest('.sub-line').remove(); return;
       case 'sub-toggle': { const x = find(db.todos); const sb = subs(x).find((k) => k.id === el.dataset.sid); if (!sb) return; const o = el.dataset.occ; if (o && isRep(x)) { x.subOn = Object.assign({}, x.subOn); const m = x.subOn[o] = Object.assign({}, x.subOn[o]); if (m[sb.id]) delete m[sb.id]; else m[sb.id] = true; } else sb.done = !sb.done; save(); break; }
@@ -823,6 +848,7 @@
   document.addEventListener('change', (ev) => {
     const j = ev.target.dataset && ev.target.dataset.jump;
     if (j && /^\d{4}-\d{2}-\d{2}$/.test(ev.target.value)) { if (j === 'diaryDay') saveDiary(); ui[j] = ev.target.value; if (j === 'picked') ui.weekOf = ev.target.value; render(); return; }
+    if (ev.target.dataset && ev.target.dataset.move) { moveTodo(ev.target.dataset.move, ev.target.value); return; }
     if (ev.target.id === 'photo-pick' && ev.target.files.length) { addPhotos(ui.diaryDay, [...ev.target.files]); return; }
     if (ev.target.id !== 'import' || !ev.target.files[0]) return;
     ev.target.files[0].text().then((txt) => {
