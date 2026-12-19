@@ -269,3 +269,5 @@ h2 { margin: 0; font-size: 16px; font-weight: 700; }
 .photo-add { align-self: flex-start; cursor: pointer; }
 .day.hol-day small, .day.hol-day b { color: var(--sun); }
 .day.hol-day[aria-pressed="true"] small, .day.hol-day[aria-pressed="true"] b { color: inherit; }
+.pills { flex-wrap: wrap; overflow: visible; }
+.cell { min-height: 58px; justify-content: flex-start; }
