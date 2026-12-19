@@ -334,7 +334,7 @@
         ${e.title ? `<p class="diary-head">${esc(e.title)}</p>` : ''}
         <textarea name="body" aria-label="일기 내용" placeholder="오늘 있었던 일을 적어 보세요">${esc(e.body || '')}</textarea>
         <div class="photo-strip" id="diary-photos" data-date="${d}"></div>
-        <label class="link-btn photo-add">사진 넣기<input type="file" accept="image/*" multiple id="photo-pick" hidden></label>
+        <label class="bag-item bag-add photo-add">+ 사진 넣기<input type="file" accept="image/*" multiple id="photo-pick" hidden></label>
         <div class="row" style="align-items:center"><span class="muted" id="d-count">${(e.body || '').length}자</span><button class="btn primary" type="submit" style="height:40px">저장</button></div>
       </form>
       <section class="section">
