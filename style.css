@@ -301,3 +301,6 @@ button, input, textarea, select { letter-spacing: inherit; word-spacing: inherit
 body { font-family: 'SUITNum', 'Paperlogy', -apple-system, 'Apple SD Gothic Neo', sans-serif; }
 .axis.v { word-spacing: -0.3em; letter-spacing: 1px; }
 .bag-title { display: flex; align-items: baseline; gap: 8px; }
+/* 반복 */
+.rep-ico { min-width: 32px; padding: 10px 9px 8px 0; color: var(--muted); display: flex; align-items: flex-start; }
+.occ-skip { width: 100%; }
