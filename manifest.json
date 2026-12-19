@@ -1,0 +1,9 @@
+{
+  "name": "lune",
+  "short_name": "lune",
+  "start_url": "./#today",
+  "display": "standalone",
+  "background_color": "#F3F4F8",
+  "theme_color": "#1C1A2B",
+  "icons": [{ "src": "icon.png", "sizes": "512x512", "type": "image/png" }]
+}
