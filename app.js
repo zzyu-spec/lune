@@ -76,6 +76,8 @@
   const parse = (s) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
   const today = () => ymd(new Date());
   const addDays = (s, n) => { const d = parse(s); d.setDate(d.getDate() + n); return ymd(d); };
+  const rel = (s) => (s === today() ? '오늘' : s === addDays(today(), -1) ? '어제' : s === addDays(today(), 1) ? '내일' : '');
+  const shortDate = (s) => { const d = parse(s); return (d.getMonth() + 1) + '월 ' + d.getDate() + '일'; };
   const label = (s) => { const d = parse(s); return (d.getMonth() + 1) + '월 ' + d.getDate() + '일 ' + WD[d.getDay()] + '요일'; };
   const weekStart = (s) => { const d = parse(s); const off = (d.getDay() + 6) % 7; d.setDate(d.getDate() - off); return ymd(d); };
 
@@ -94,14 +96,15 @@
   // 날짜를 누르면 달력이 떠서 다른 날로 갈 수 있어요
   const CAL_ICO = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>';
   function dateJump(key, d, cls, noToday) {
-    return `<span class="date-jump ${cls}"><span class="date-jump-text">${esc(label(d))}${d === today() && !noToday ? ' · 오늘' : ''}${CAL_ICO}</span><input type="date" data-jump="${key}" value="${d}" aria-label="날짜 고르기, 지금 ${esc(label(d))}"></span>`;
+    return `<span class="date-jump ${cls}"><span class="date-jump-text">${esc(label(d))}${rel(d) && !noToday ? ' · ' + rel(d) : ''}${CAL_ICO}</span><input type="date" data-jump="${key}" value="${d}" aria-label="날짜 고르기, 지금 ${esc(label(d))}"></span>`;
   }
 
   // ---------- 오늘 ----------
   function viewToday() {
     const t = today();
     const sel = ui.picked;
-    const ws = weekStart(sel);
+    if (!ui.weekOf) ui.weekOf = sel;
+    const ws = weekStart(ui.weekOf);
     const days = [...Array(7)].map((_, i) => addDays(ws, i));
     const evs = eventsOn(sel);
     const bagDone = db.bagDone[sel] || {};
@@ -109,10 +112,12 @@
     const left = db.todos.filter((x) => !x.done).length;
     return `
       <header class="head">
-        <div>${dateJump('picked', sel, 'head-date')}<h1>${sel === t ? '오늘 하루' : '그날 하루'}</h1>${sel !== t ? '<button class="link-btn back-today" data-act="pick" data-date="' + t + '">오늘로 돌아가기</button>' : ''}</div>
+        <div>${dateJump('picked', sel, 'head-date', true)}<h1>${rel(sel) || shortDate(sel)}</h1>${sel !== t ? '<button class="link-btn back-today" data-act="pick" data-date="' + t + '">오늘로 돌아가기</button>' : ''}</div>
         <div class="head-actions"><a class="icon-btn" href="#settings" aria-label="설정"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></a></div>
       </header>
-      <div class="week">
+      <div class="week-nav">
+      <button class="icon-btn week-step" data-act="week" data-step="-1" aria-label="지난주"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <div class="week" id="week-strip">
         ${days.map((d) => {
           const has = eventsOn(d)[0];
           return `<button class="day ${HOLIDAYS[d] ? 'hol-day' : ''}" data-act="pick" data-date="${d}" aria-pressed="${d === sel}" aria-label="${esc(label(d))}${HOLIDAYS[d] ? ', ' + HOLIDAYS[d] : ''}">
@@ -120,6 +125,9 @@
             <span class="dot ${has ? 'c-' + catKey(has.cat) : ''}" style="${has ? '' : 'background:transparent'}"></span></button>`;
         }).join('')}
       </div>
+      <button class="icon-btn week-step" data-act="week" data-step="1" aria-label="다음 주"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+      </div>
+      ${days.includes(sel) ? '' : `<p class="week-range">${esc(shortDate(ws))} – ${esc(shortDate(addDays(ws, 6)))}</p>`}
       <section class="card section">
         <div class="row"><h2>가방 속</h2><span class="muted">${packed} / ${db.bag.length} 챙김</span></div>
         <div class="bag">
@@ -129,7 +137,7 @@
         ${db.bag.length ? '<button class="link-btn" data-act="bag-manage" style="align-self:flex-start">목록 고치기</button>' : ''}
       </section>
       <section class="section">
-        <div class="row"><h2>${sel === t ? '오늘 일정' : esc(label(sel)) + ' 일정'}</h2><a class="link-btn" href="#calendar">캘린더에서 보기</a></div>
+        <div class="row"><h2>${rel(sel) ? rel(sel) + ' 일정' : esc(shortDate(sel)) + ' 일정'}</h2><a class="link-btn" href="#calendar">캘린더에서 보기</a></div>
         ${HOLIDAYS[sel] ? `<p class="hol-line">${esc(HOLIDAYS[sel])}</p>` : ''}
         ${evs.length ? evs.map(eventCard).join('') : '<p class="empty">일정이 없어요. 아래 + 로 추가해 보세요.</p>'}
         ${left ? `<a class="link-btn" href="#todo">남은 할 일 ${left}개 보기</a>` : ''}
@@ -180,7 +188,7 @@
         <div class="cal-grid">${cells}</div>
       </div>
       <section class="section">
-        <h2>${esc(label(ui.calDay))}${ui.calDay === t ? ' · 오늘' : ''}</h2>
+        <h2>${esc(label(ui.calDay))}${rel(ui.calDay) ? ' · ' + rel(ui.calDay) : ''}</h2>
         ${HOLIDAYS[ui.calDay] ? `<p class="hol-line">${esc(HOLIDAYS[ui.calDay])}</p>` : ''}
         ${list.length ? list.map((e) => `<button class="mini" data-act="event-edit" data-id="${e.id}"><span class="dot c-${catKey(e.cat)}"></span><span class="t">${esc(e.start ? e.start + (e.end ? ' – ' + e.end : '') : '종일')}</span><span class="n">${esc(e.title)}</span><span class="chip c-${catKey(e.cat)}">${esc(e.cat)}</span></button>`).join('') : '<p class="empty">이날은 일정이 없어요.</p>'}
       </section>`;
@@ -546,7 +554,8 @@
     const a = el.dataset.act, id = el.dataset.id;
     const find = (arr) => arr.find((x) => x.id === id);
     switch (a) {
-      case 'pick': ui.picked = el.dataset.date; break;
+      case 'pick': ui.picked = el.dataset.date; if (el.classList.contains('back-today')) ui.weekOf = ui.picked; break;
+      case 'week': ui.weekOf = addDays(weekStart(ui.weekOf || ui.picked), 7 * Number(el.dataset.step)); break;
       case 'bag': { const m = db.bagDone[ui.picked] = db.bagDone[ui.picked] || {}; m[id] = !m[id]; save(); break; }
       case 'bag-new': bagSheet(); return;
       case 'bag-manage': bagManage(); return;
@@ -608,6 +617,16 @@
     const b = document.querySelector('#diary-form .btn'); if (b) { b.textContent = '저장했어요'; setTimeout(() => { b.textContent = '저장'; }, 1500); }
   });
   document.addEventListener('input', (ev) => { if (ev.target.name === 'body' && ev.target.closest('#diary-form')) document.getElementById('d-count').textContent = ev.target.value.length + '자'; });
+
+  // 주간 달력을 옆으로 밀면 지난주·다음 주로 가요
+  let swipeX = null, swipeY = null;
+  document.addEventListener('touchstart', (ev) => { if (!ev.target.closest('#week-strip')) { swipeX = null; return; } swipeX = ev.touches[0].clientX; swipeY = ev.touches[0].clientY; }, { passive: true });
+  document.addEventListener('touchend', (ev) => {
+    if (swipeX == null) return;
+    const dx = ev.changedTouches[0].clientX - swipeX, dy = ev.changedTouches[0].clientY - swipeY; swipeX = null;
+    if (Math.abs(dx) < 50 || Math.abs(dy) > Math.abs(dx)) return;
+    ui.weekOf = addDays(weekStart(ui.weekOf || ui.picked), dx < 0 ? 7 : -7); render();
+  }, { passive: true });
 
   // ---------- 사진 (기기에만 저장, 동기화하지 않아요) ----------
   function phDb() {
@@ -718,7 +737,7 @@
   }
   document.addEventListener('change', (ev) => {
     const j = ev.target.dataset && ev.target.dataset.jump;
-    if (j && /^\d{4}-\d{2}-\d{2}$/.test(ev.target.value)) { ui[j] = ev.target.value; render(); return; }
+    if (j && /^\d{4}-\d{2}-\d{2}$/.test(ev.target.value)) { ui[j] = ev.target.value; if (j === 'picked') ui.weekOf = ev.target.value; render(); return; }
     if (ev.target.id === 'photo-pick' && ev.target.files.length) { addPhotos(ui.diaryDay, [...ev.target.files]); return; }
     if (ev.target.id === 'haru-photo-file' && ev.target.files[0]) {
       ev.target.files[0].text().then((txt) => photosFromBackup(JSON.parse(txt))).then((n) => { alert(n.days ? '백업 파일에서 사진 ' + n.photos + '장(' + n.days + '일치)을 가져왔어요.\n사진은 이 기기에만 저장돼요.' : '이 파일에는 일기 사진이 없어요.'); render(); }).catch(() => alert('이 파일은 읽을 수 없어요.'));
