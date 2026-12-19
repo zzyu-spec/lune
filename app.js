@@ -2,16 +2,24 @@
   'use strict';
 
   // ---------- 기본 데이터 ----------
-  const CATS = [
-    { name: '기본', key: 'basic' }, { name: '약속', key: 'meet' }, { name: '알바', key: 'job' },
-    { name: '동아리', key: 'club' }, { name: 'OTK', key: 'otk' }, { name: '강의', key: 'lecture' }
+  const DEFAULT_CATS = [
+    { name: '기본', color: '#7A7D92' }, { name: '약속', color: '#B0335E' }, { name: '알바', color: '#2C8A67' },
+    { name: '동아리', color: '#2A8494' }, { name: 'OTK', color: '#7B4BA8' }, { name: '강의', color: '#3A5694' }
   ];
-  const catKey = (n) => (CATS.find((c) => c.name === n) || CATS[0]).key;
+  const cats = () => (db.categories && db.categories.length ? db.categories : DEFAULT_CATS);
+  const catKey = (n) => { const i = cats().findIndex((c) => c.name === n); return 'k' + (i < 0 ? 0 : i); };
+  const okColor = (c) => (/^#[0-9a-fA-F]{6}$/.test(c || '') ? c : '#7A7D92');
+  function paintCats() {
+    let el = document.getElementById('cat-style');
+    if (!el) { el = document.createElement('style'); el.id = 'cat-style'; document.head.appendChild(el); }
+    const rule = (k, c) => `.c-${k}{--cdot:${c};--cbg:color-mix(in srgb, ${c} 17%, var(--surface));--cfg:color-mix(in srgb, ${c} 70%, var(--ink))}`;
+    el.textContent = cats().map((c, i) => rule('k' + i, okColor(c.color))).join('') + QUADS.map((q, i) => rule('q' + i, q.color)).join('');
+  }
   const QUADS = [
-    { title: 'DO', sub: '먼저 하기', cat: '강의' },
-    { title: 'Decide', sub: '언제 할지 계획하기', cat: '알바' },
-    { title: 'Delegate', sub: '위임하기', cat: 'OTK' },
-    { title: 'Delete', sub: '제거하기', cat: '약속' }
+    { title: 'DO', color: '#3A5694' },
+    { title: 'Decide', color: '#2C8A67' },
+    { title: 'Delegate', color: '#7B4BA8' },
+    { title: 'Delete', color: '#B0335E' }
   ];
   const SLOTS = [
     { name: '아침', range: '오전 6시 – 12시', icon: 'M4 18h16M7 18a5 5 0 0 1 10 0M12 7v3M5.6 10.6l1.8 1.8M18.4 10.6l-1.8 1.8' },
@@ -23,13 +31,14 @@
   const KEY = 'naeharu:v1';
 
   // ---------- 저장 ----------
-  const blank = () => ({ events: [], todos: [], bag: [], bagDone: {}, routines: [], routineLog: {}, diary: {} });
+  const blank = () => ({ categories: DEFAULT_CATS.map((c) => Object.assign({}, c)), events: [], todos: [], bag: [], bagDone: {}, routines: [], routineLog: {}, diary: {}, deleted: {} });
   let db = load();
   function load() {
-    try { const d = JSON.parse(localStorage.getItem(KEY)); return d ? Object.assign(blank(), d) : blank(); }
+    try { const d = JSON.parse(localStorage.getItem(KEY)); const v = d ? Object.assign(blank(), d) : blank(); if (!Array.isArray(v.categories) || !v.categories.length) v.categories = blank().categories; return v; }
     catch (e) { return blank(); }
   }
-  function save() { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) { alert('저장 공간이 부족해서 저장하지 못했어요.'); } }
+  function save(notify = true) { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) { alert('저장 공간이 부족해서 저장하지 못했어요.'); } if (notify) window.dispatchEvent(new CustomEvent('lune-saved')); }
+  const tomb = (id) => { db.deleted[id] = Date.now(); };
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 
   // ---------- 날짜 ----------
@@ -79,7 +88,7 @@
       <section class="card section">
         <div class="row"><h2>가방 속</h2><span class="muted">${packed} / ${db.bag.length} 챙김</span></div>
         <div class="bag">
-          ${db.bag.map((b) => `<button class="bag-item c-${catKey(b.cat)}" data-act="bag" data-id="${b.id}" aria-pressed="${!!bagDone[b.id]}">${bagDone[b.id] ? CHECK : '<span class="dot"></span>'}${esc(b.name)}</button>`).join('')}
+          ${db.bag.map((b) => `<button class="bag-item" data-act="bag" data-id="${b.id}" aria-pressed="${!!bagDone[b.id]}">${bagDone[b.id] ? CHECK : ''}${esc(b.name)}</button>`).join('')}
           <button class="bag-item bag-add" data-act="bag-new">+ 챙길 것</button>
         </div>
         ${db.bag.length ? '<button class="link-btn" data-act="bag-manage" style="align-self:flex-start">목록 고치기</button>' : ''}
@@ -127,7 +136,7 @@
         </div>
       </header>
       <div class="pills">
-        ${['전체', ...CATS.map((c) => c.name)].map((n) => `<button class="pill ${n === '전체' ? '' : 'c-' + catKey(n)}" data-act="cal-cat" data-cat="${esc(n)}" aria-pressed="${ui.calCat === n}">${n === '전체' ? '' : '<span class="dot"></span>'}${esc(n)}</button>`).join('')}
+        ${['전체', ...cats().map((c) => c.name)].map((n) => `<button class="pill ${n === '전체' ? '' : 'c-' + catKey(n)}" data-act="cal-cat" data-cat="${esc(n)}" aria-pressed="${ui.calCat === n}">${n === '전체' ? '' : '<span class="dot"></span>'}${esc(n)}</button>`).join('')}
       </div>
       <div class="cal">
         <div class="cal-head"><span class="sun">일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span class="sat">토</span></div>
@@ -148,7 +157,7 @@
     const done = db.todos.filter((x) => x.done).length;
     const quad = (qi) => {
       const q = QUADS[qi]; const its = db.todos.filter((x) => (x.quad || 0) === qi);
-      return `<div class="quad c-${catKey(q.cat)}">
+      return `<div class="quad c-q${qi}">
         <div class="row" style="align-items:flex-start"><div class="q-title">${q.title}</div><span class="q-left">${leftText(its)}</span></div>
         <div>${its.map(todoRow).join('')}</div>
         <button class="q-add" data-act="todo-new" data-quad="${qi}">+ 추가</button>
@@ -176,32 +185,62 @@
   }
 
   // ---------- 루틴 ----------
+  const FREQ_DEFAULT = { type: 'daily', days: [], n: 2 };
+  const freqOf = (r) => Object.assign({}, FREQ_DEFAULT, r.freq || {});
+  const diffDays = (a, b) => Math.round((parse(b) - parse(a)) / 86400000);
+  function dueOn(r, d) {
+    const f = freqOf(r);
+    if (r.start && d < r.start) return false;
+    if (f.type === 'days') return f.days.includes(parse(d).getDay());
+    if (f.type === 'interval') return diffDays(r.start || d, d) % Math.max(1, f.n) === 0;
+    return true; // 매일, 주 n회, 달 n회는 아무 날이나 할 수 있어요
+  }
+  function freqText(r) {
+    const f = freqOf(r);
+    if (f.type === 'days') return f.days.length ? [...f.days].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7)).map((x) => WD[x]).join('·') : '요일 선택';
+    if (f.type === 'interval') return f.n + '일마다';
+    if (f.type === 'week') return '주 ' + f.n + '회';
+    if (f.type === 'month') return '한 달에 ' + f.n + '회';
+    return '매일';
+  }
+  const doneOn = (r, d) => !!(db.routineLog[d] || {})[r.id];
   function viewRoutine() {
     const t = today(); const ws = weekStart(t);
     const days = [...Array(7)].map((_, i) => addDays(ws, i));
     const passed = days.filter((d) => d <= t);
-    let done = 0;
-    db.routines.forEach((r) => passed.forEach((d) => { if ((db.routineLog[d] || {})[r.id]) done++; }));
-    const total = db.routines.length * passed.length;
+    let done = 0, total = 0;
+    db.routines.forEach((r) => {
+      const f = freqOf(r);
+      if (f.type === 'week') { total += f.n; done += Math.min(f.n, days.filter((d) => doneOn(r, d)).length); }
+      else if (f.type === 'month') { const m = t.slice(0, 7); const cnt = Object.keys(db.routineLog).filter((d) => d.startsWith(m) && doneOn(r, d)).length; total += f.n; done += Math.min(f.n, cnt); }
+      else passed.forEach((d) => { if (dueOn(r, d)) { total++; if (doneOn(r, d)) done++; } });
+    });
     const ratio = total ? done / total : 0;
     const c = 2 * Math.PI * 38;
-    const todayDone = db.routines.filter((r) => (db.routineLog[t] || {})[r.id]).length;
+    const dueToday = db.routines.filter((r) => dueOn(r, t));
+    const todayDone = dueToday.filter((r) => doneOn(r, t)).length;
+    const progress = (r) => {
+      const f = freqOf(r);
+      if (f.type === 'week') return ' · 이번 주 ' + days.filter((d) => doneOn(r, d)).length + '/' + f.n;
+      if (f.type === 'month') { const m = t.slice(0, 7); return ' · 이번 달 ' + Object.keys(db.routineLog).filter((d) => d.startsWith(m) && doneOn(r, d)).length + '/' + f.n; }
+      return '';
+    };
     return `
       <header class="head"><div><p>이번 주</p><h1>루틴</h1></div></header>
       <div class="card ring-card">
         <div class="ring"><svg width="88" height="88" viewBox="0 0 88 88" role="img" aria-label="이번 주 달성률 ${Math.round(ratio * 100)}퍼센트"><circle cx="44" cy="44" r="38" fill="none" stroke="var(--soft)" stroke-width="8"/><circle cx="44" cy="44" r="38" fill="none" stroke="var(--accent)" stroke-width="8" stroke-linecap="round" stroke-dasharray="${(c * ratio).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 44 44)"/></svg><b>${Math.round(ratio * 100)}%</b></div>
-        <div><div style="font-size:15px;font-weight:700">이번 주 달성률</div><div class="muted" style="line-height:1.5">오늘은 ${todayDone} / ${db.routines.length}개 했어요.</div></div>
+        <div><div style="font-size:15px;font-weight:700">이번 주 달성률</div><div class="muted" style="line-height:1.5">오늘 할 루틴 ${dueToday.length}개 중 ${todayDone}개 했어요.</div></div>
       </div>
       <section class="section">
-        <div class="row"><h2>매일 하는 일</h2></div>
+        <div class="row"><h2>루틴</h2></div>
         ${db.routines.length ? db.routines.map((r) => {
-          const on = !!(db.routineLog[t] || {})[r.id];
+          const on = doneOn(r, t); const due = dueOn(r, t);
           return `<div class="card routine c-${catKey(r.cat)}">
-            <div class="routine-top"><button class="name" data-act="routine-edit" data-id="${r.id}"><b>${esc(r.name)}</b><span>${esc(r.when || '')}</span></button>
-            <button class="tick" data-act="routine-tick" data-id="${r.id}" aria-pressed="${on}" aria-label="${esc(r.name)} 오늘 완료">${CHECK.replace('width="14" height="14"', 'width="18" height="18"')}</button></div>
-            <div class="week-dots">${days.map((d) => `<div><i class="${(db.routineLog[d] || {})[r.id] ? 'on' : ''} ${d === t ? 'today' : ''} ${d > t ? 'future' : ''}"></i>${WD[parse(d).getDay()]}</div>`).join('')}</div>
+            <div class="routine-top"><button class="name" data-act="routine-edit" data-id="${r.id}"><b>${esc(r.name)}</b><span>${esc(freqText(r) + progress(r) + (r.when ? ' · ' + r.when : ''))}</span></button>
+            <button class="tick" data-act="routine-tick" data-id="${r.id}" aria-pressed="${on}" aria-label="${esc(r.name)} 오늘 완료"${due || on ? '' : ' style="opacity:.45"'}>${CHECK.replace('width="14" height="14"', 'width="18" height="18"')}</button></div>
+            <div class="week-dots">${days.map((d) => `<div><i class="${doneOn(r, d) ? 'on' : ''} ${d === t ? 'today' : ''} ${d > t ? 'future' : ''} ${dueOn(r, d) ? '' : 'rest'}"></i>${WD[parse(d).getDay()]}</div>`).join('')}</div>
           </div>`;
-        }).join('') : '<p class="empty">매일 하고 싶은 일을 + 로 추가해 보세요.</p>'}
+        }).join('') : '<p class="empty">반복해서 하고 싶은 일을 + 로 추가해 보세요.</p>'}
       </section>`;
   }
 
@@ -231,27 +270,59 @@
       </section>`;
   }
 
-  // ---------- 설정 ----------
-  function viewSettings() {
+  // ---------- 로그인 · 설정 ----------
+  const cloud = () => window.luneCloud || { state: 'loading' };
+  function viewLogin() {
+    const c = cloud();
     return `
-      <header class="head"><div><p>기록 관리</p><h1>설정</h1></div></header>
+      <header class="head"><div><p>하루결 계정으로 로그인해요</p><h1>lune</h1></div></header>
+      <form class="card section" id="login-form">
+        <label class="field"><span>이메일</span><input type="email" name="email" autocomplete="username" required></label>
+        <label class="field"><span>비밀번호</span><input type="password" name="password" autocomplete="current-password" required></label>
+        ${c.error ? `<p class="muted" style="margin:0;color:var(--sun)">${esc(c.error)}</p>` : ''}
+        <button class="btn primary" type="submit">로그인</button>
+      </form>
+      <p class="muted" style="margin:0;text-align:center">로그인하면 폰·아이패드 어디서든 같은 기록을 볼 수 있어요.</p>
+      <button class="link-btn" data-act="skip-login" style="align-self:center">로그인 없이 이 기기에서만 쓰기</button>`;
+  }
+  function viewSettings() {
+    const c = cloud();
+    const acct = c.state === 'signedIn' ? `
+        <div class="row"><h2>계정</h2><span class="muted">${esc(c.sync || '')}</span></div>
+        <p class="muted" style="margin:0">${esc(c.email)}</p>
+        <button class="btn primary" data-act="import-haru">하루결 기록 가져오기</button>
+        <button class="btn ghost" data-act="logout">로그아웃</button>` : `
+        <div class="row"><h2>계정</h2></div>
+        <p class="muted" style="margin:0">로그인하지 않아서 이 기기에만 저장돼요.</p>
+        <button class="btn primary" data-act="go-login">로그인</button>`;
+    return `
+      <header class="head"><div><p>계정 · 기록 관리</p><h1>설정</h1></div></header>
+      <div class="card settings">${acct}</div>
       <div class="card settings">
-        <p class="muted" style="margin:0">기록은 이 기기의 브라우저에만 저장돼요. 기기를 바꾸거나 사파리 기록을 지우기 전에 백업 파일로 저장해 두세요.</p>
-        <button class="btn primary" data-act="export">백업 파일 저장</button>
+        <div class="row"><h2>카테고리</h2></div>
+        <div class="bag">${cats().map((c, i) => `<button class="pill c-k${i}" data-act="cat-edit" data-i="${i}"><span class="dot"></span>${esc(c.name)}</button>`).join('')}<button class="bag-item bag-add" data-act="cat-new">+ 카테고리</button></div>
+      </div>
+      <div class="card settings">
+        <div class="row"><h2>백업</h2></div>
+        <button class="btn ghost" data-act="export">백업 파일 저장</button>
         <label class="btn ghost" style="display:flex;align-items:center;justify-content:center">백업 파일 불러오기<input type="file" accept="application/json" id="import" hidden></label>
       </div>
       <a class="link-btn" href="#today" style="align-self:center">오늘로 돌아가기</a>`;
   }
 
   // ---------- 그리기 ----------
-  const VIEWS = { today: viewToday, calendar: viewCalendar, todo: viewTodo, routine: viewRoutine, diary: viewDiary, settings: viewSettings };
+  const VIEWS = { today: viewToday, calendar: viewCalendar, todo: viewTodo, routine: viewRoutine, diary: viewDiary, settings: viewSettings, login: viewLogin };
   function render() {
-    const t = VIEWS[tab()] ? tab() : 'today';
+    let t = VIEWS[tab()] ? tab() : 'today';
+    if (cloud().state === 'signedOut' && !localStorage.getItem('lune:local') && t !== 'login') t = 'login';
+    if (t === 'login' && cloud().state === 'signedIn') t = 'today';
+    paintCats();
     app.innerHTML = VIEWS[t]();
     document.querySelectorAll('.tabbar a').forEach((a) => { if (a.dataset.tab === t) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
     fab.hidden = !['today', 'calendar', 'todo', 'routine'].includes(t);
     fab.setAttribute('aria-label', { today: '일정 추가', calendar: '일정 추가', todo: '할 일 추가', routine: '루틴 추가' }[t] || '추가하기');
-    document.title = { today: '오늘', calendar: '캘린더', todo: '할 일', routine: '루틴', diary: '일기', settings: '설정' }[t] + ' · lune';
+    document.querySelector('.tabbar').hidden = t === 'login';
+    document.title = { today: '오늘', calendar: '캘린더', todo: '할 일', routine: '루틴', diary: '일기', settings: '설정', login: '로그인' }[t] + ' · lune';
   }
   window.addEventListener('hashchange', () => { render(); window.scrollTo(0, 0); });
 
@@ -261,7 +332,7 @@
   const sheetBody = document.getElementById('sheet-body');
   const sheetDel = document.getElementById('sheet-delete');
   let onSave = null, onDelete = null;
-  const catOptions = (sel) => `<div class="opt-grid" role="radiogroup" aria-label="카테고리">${CATS.map((c) => `<label class="c-${c.key}"><input type="radio" name="cat" value="${c.name}" ${c.name === sel ? 'checked' : ''}><span><span class="dot"></span>${c.name}</span></label>`).join('')}</div>`;
+  const catOptions = (sel) => `<div class="opt-grid" role="radiogroup" aria-label="카테고리">${cats().map((c, i) => `<label class="c-k${i}"><input type="radio" name="cat" value="${c.name}" ${c.name === sel ? 'checked' : ''}><span><span class="dot"></span>${c.name}</span></label>`).join('')}</div>`;
   function openSheet(title, html, save, del) {
     document.getElementById('sheet-title').textContent = title;
     sheetBody.innerHTML = html;
@@ -293,7 +364,7 @@
         if (isNew) db.events.push(Object.assign({ id: uid() }, v)); else Object.assign(e, v);
         ui.picked = v.date; ui.calDay = v.date; ui.calMonth = v.date.slice(0, 7);
       },
-      isNew ? null : () => { db.events = db.events.filter((x) => x.id !== e.id); });
+      isNew ? null : () => { tomb(e.id); db.events = db.events.filter((x) => x.id !== e.id); });
   }
   function todoSheet(x, quad) {
     const isNew = !x; x = x || { title: '', cat: '기본', quad: quad || 0, slot: '아침' };
@@ -307,35 +378,71 @@
         const v = { title: f.title.trim(), quad: Number(f.quad || 0), slot: f.slot || '아침', cat: f.cat || '기본' };
         if (isNew) db.todos.push(Object.assign({ id: uid(), done: false }, v)); else Object.assign(x, v);
       },
-      isNew ? null : () => { db.todos = db.todos.filter((t) => t.id !== x.id); });
+      isNew ? null : () => { tomb(x.id); db.todos = db.todos.filter((t) => t.id !== x.id); });
   }
   function routineSheet(r) {
-    const isNew = !r; r = r || { name: '', when: '', cat: '기본' };
+    const isNew = !r; r = r || { name: '', when: '', cat: '기본', start: today() };
+    const f = freqOf(r);
+    const types = [['daily', '매일'], ['days', '요일 고르기'], ['interval', '며칠마다'], ['week', '일주일에 몇 번'], ['month', '한 달에 몇 번']];
     openSheet(isNew ? '루틴 추가' : '루틴 고치기', `
       <label class="field"><span>이름</span><input name="name" value="${esc(r.name)}" required autocomplete="off"></label>
-      <label class="field"><span>언제 (예: 아침, 자기 전)</span><input name="when" value="${esc(r.when)}" autocomplete="off"></label>
-      <div class="field"><span>색</span>${catOptions(r.cat)}</div>`,
-      (f) => {
-        if (!f.name.trim()) return false;
-        const v = { name: f.name.trim(), when: f.when.trim(), cat: f.cat || '기본' };
+      <div class="field"><span>얼마나 자주</span><div class="opt-grid" id="freq-types">${types.map(([v, l]) => `<label><input type="radio" name="ftype" value="${v}" ${f.type === v ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div></div>
+      <div class="field" data-freq="days"><span>요일</span><div class="opt-grid">${[1, 2, 3, 4, 5, 6, 0].map((d) => `<label><input type="checkbox" name="fday" value="${d}" ${f.days.includes(d) ? 'checked' : ''}><span>${WD[d]}</span></label>`).join('')}</div></div>
+      <label class="field" data-freq="interval week month"><span id="fn-label">횟수</span><input type="number" name="fn" min="1" max="31" value="${f.n}" inputmode="numeric"></label>
+      <label class="field"><span>시작하는 날</span><input type="date" name="start" value="${esc(r.start || today())}"></label>
+      <label class="field"><span>메모 (예: 아침, 자기 전)</span><input name="when" value="${esc(r.when)}" autocomplete="off"></label>
+      <div class="field"><span>카테고리</span>${catOptions(r.cat)}</div>`,
+      (form) => {
+        if (!form.name.trim()) return false;
+        const days = [...sheetForm.querySelectorAll('input[name=fday]:checked')].map((x) => Number(x.value));
+        const type = form.ftype || 'daily';
+        if (type === 'days' && !days.length) { alert('요일을 하나 이상 골라 주세요.'); return false; }
+        const v = { name: form.name.trim(), when: form.when.trim(), cat: form.cat || '기본', start: form.start || today(), freq: { type, days, n: Math.max(1, Math.min(31, Number(form.fn) || 1)) } };
         if (isNew) db.routines.push(Object.assign({ id: uid() }, v)); else Object.assign(r, v);
       },
-      isNew ? null : () => { db.routines = db.routines.filter((x) => x.id !== r.id); });
+      isNew ? null : () => { tomb(r.id); db.routines = db.routines.filter((x) => x.id !== r.id); });
+    const sync = () => {
+      const type = (sheetForm.querySelector('input[name=ftype]:checked') || {}).value || 'daily';
+      sheetForm.querySelectorAll('[data-freq]').forEach((el) => { el.hidden = !el.dataset.freq.split(' ').includes(type); });
+      const lab = document.getElementById('fn-label');
+      if (lab) lab.textContent = { interval: '며칠마다 할까요?', week: '일주일에 몇 번?', month: '한 달에 몇 번?' }[type] || '횟수';
+    };
+    sheetForm.querySelectorAll('input[name=ftype]').forEach((el) => el.addEventListener('change', sync));
+    sync();
   }
   function bagSheet(b) {
-    const isNew = !b; b = b || { name: '', cat: '기본' };
+    const isNew = !b; b = b || { name: '' };
     openSheet(isNew ? '챙길 것 추가' : '챙길 것 고치기', `
-      <label class="field"><span>이름</span><input name="name" value="${esc(b.name)}" required autocomplete="off"></label>
-      <div class="field"><span>색</span>${catOptions(b.cat)}</div>`,
+      <label class="field"><span>이름</span><input name="name" value="${esc(b.name)}" required autocomplete="off"></label>`,
       (f) => {
         if (!f.name.trim()) return false;
-        const v = { name: f.name.trim(), cat: f.cat || '기본' };
+        const v = { name: f.name.trim() };
         if (isNew) db.bag.push(Object.assign({ id: uid() }, v)); else Object.assign(b, v);
       },
-      isNew ? null : () => { db.bag = db.bag.filter((x) => x.id !== b.id); });
+      isNew ? null : () => { tomb(b.id); db.bag = db.bag.filter((x) => x.id !== b.id); });
+  }
+  function catSheet(i) {
+    const isNew = i == null; const c = isNew ? { name: '', color: '#6576B8' } : cats()[i];
+    openSheet(isNew ? '카테고리 추가' : '카테고리 고치기', `
+      <label class="field"><span>이름</span><input name="name" value="${esc(c.name)}" required autocomplete="off"></label>
+      <label class="field"><span>색</span><input type="color" name="color" value="${okColor(c.color)}" style="padding:4px;height:46px"></label>`,
+      (f) => {
+        const name = f.name.trim(); if (!name) return false;
+        if (!db.categories || !db.categories.length) db.categories = DEFAULT_CATS.map((x) => Object.assign({}, x));
+        if (cats().some((x, j) => x.name === name && j !== i)) { alert('같은 이름의 카테고리가 이미 있어요.'); return false; }
+        if (isNew) { db.categories.push({ name, color: okColor(f.color) }); return; }
+        const old = db.categories[i].name;
+        db.categories[i] = { name, color: okColor(f.color) };
+        if (old !== name) for (const arr of [db.events, db.todos, db.routines]) arr.forEach((x) => { if (x.cat === old) x.cat = name; });
+      },
+      isNew || cats().length <= 1 ? null : () => {
+        const old = db.categories[i].name; db.categories.splice(i, 1);
+        const to = db.categories[0].name;
+        for (const arr of [db.events, db.todos, db.routines]) arr.forEach((x) => { if (x.cat === old) x.cat = to; });
+      });
   }
   function bagManage() {
-    openSheet('가방 속 목록', `<p class="muted" style="margin:0">고칠 항목을 눌러 주세요.</p><div class="bag">${db.bag.map((b) => `<button type="button" class="bag-item c-${catKey(b.cat)}" data-act="bag-edit" data-id="${b.id}"><span class="dot"></span>${esc(b.name)}</button>`).join('')}</div>`, () => {});
+    openSheet('가방 속 목록', `<p class="muted" style="margin:0">고칠 항목을 눌러 주세요.</p><div class="bag">${db.bag.map((b) => `<button type="button" class="bag-item" data-act="bag-edit" data-id="${b.id}">${esc(b.name)}</button>`).join('')}</div>`, () => {});
   }
 
   // ---------- 누르기 ----------
@@ -357,13 +464,24 @@
       case 'todo-toggle': { const x = find(db.todos); x.done = !x.done; save(); break; }
       case 'todo-edit': todoSheet(find(db.todos)); return;
       case 'todo-new': todoSheet(null, Number(el.dataset.quad)); return;
-      case 'todo-clear': if (!confirm('끝낸 일을 모두 지울까요?')) return; db.todos = db.todos.filter((x) => !x.done); save(); break;
+      case 'todo-clear': if (!confirm('끝낸 일을 모두 지울까요?')) return; db.todos.filter((x) => x.done).forEach((x) => tomb(x.id)); db.todos = db.todos.filter((x) => !x.done); save(); break;
       case 'routine-tick': { const t = today(); const m = db.routineLog[t] = db.routineLog[t] || {}; m[id] = !m[id]; save(); break; }
       case 'routine-edit': routineSheet(find(db.routines)); return;
       case 'mood': { const d = ui.diaryDay; db.diary[d] = Object.assign(db.diary[d] || {}, readDiary(), { mood: el.dataset.mood }); save(); break; }
       case 'diary-open': ui.diaryDay = el.dataset.date; window.scrollTo(0, 0); break;
       case 'diary-today': ui.diaryDay = today(); break;
       case 'export': exportData(); return;
+      case 'cat-edit': catSheet(Number(el.dataset.i)); return;
+      case 'cat-new': catSheet(null); return;
+      case 'skip-login': localStorage.setItem('lune:local', '1'); location.hash = '#today'; break;
+      case 'go-login': localStorage.removeItem('lune:local'); location.hash = '#login'; break;
+      case 'logout': if (!confirm('로그아웃할까요? 이 기기의 기록은 남아요.')) return; localStorage.removeItem('lune:local'); cloud().signOut(); return;
+      case 'import-haru': {
+        el.disabled = true; el.textContent = '가져오는 중…';
+        cloud().importHaru().then((n) => { alert('하루결에서 가져왔어요.\n\n카테고리 ' + n.cats + '개\n일정: 하루결 ' + n.src.events + '개 → lune ' + n.totalEvents + '개 (반복 일정은 날짜마다 하나씩)\n할 일: 하루결 ' + n.src.todos + '개 → lune ' + n.totalTodos + '개\n루틴: ' + n.src.routines + '개\n일기: ' + n.diary + '개' + (n.events < n.totalEvents ? '\n\n이미 있던 ' + (n.totalEvents - n.events) + '개 일정은 겹치지 않게 건너뛰었어요.' : '')); render(); })
+          .catch((e) => { alert(e.message || '가져오지 못했어요.'); render(); });
+        return;
+      }
       default: return;
     }
     render();
@@ -376,6 +494,12 @@
   // 일기 저장
   function readDiary() { const f = document.getElementById('diary-form'); return f ? { title: f.title.value, body: f.body.value } : {}; }
   document.addEventListener('submit', (ev) => {
+    if (ev.target.id === 'login-form') {
+      ev.preventDefault();
+      const f = ev.target; const b = f.querySelector('button[type=submit]'); b.disabled = true; b.textContent = '로그인 중…';
+      cloud().signIn(f.email.value.trim(), f.password.value).then((ok) => { if (ok) location.hash = '#today'; else render(); });
+      return;
+    }
     if (ev.target.id !== 'diary-form') return;
     ev.preventDefault();
     const d = ui.diaryDay; const v = readDiary();
@@ -404,6 +528,117 @@
   // 날짜가 바뀌면 다시 그리기
   let lastDay = today();
   document.addEventListener('visibilitychange', () => { if (!document.hidden && today() !== lastDay) { lastDay = today(); ui.picked = lastDay; ui.diaryDay = lastDay; render(); } });
+
+  // ---------- 동기화용 ----------
+  function mergeData(remote, local) {
+    const out = blank();
+    const deleted = Object.assign({}, remote.deleted || {}, local.deleted || {});
+    out.deleted = deleted;
+    for (const key of ['events', 'todos', 'bag', 'routines']) {
+      const map = new Map();
+      (remote[key] || []).forEach((x) => map.set(x.id, x));
+      (local[key] || []).forEach((x) => map.set(x.id, x));
+      out[key] = [...map.values()].filter((x) => !deleted[x.id]);
+    }
+    for (const key of ['bagDone', 'routineLog']) {
+      const m = {};
+      for (const src of [remote[key] || {}, local[key] || {}]) for (const [d, v] of Object.entries(src)) m[d] = Object.assign({}, m[d] || {}, v);
+      out[key] = m;
+    }
+    out.diary = Object.assign({}, remote.diary || {}, local.diary || {});
+    const cm = new Map();
+    [...(remote.categories || []), ...(local.categories || [])].forEach((c) => c && c.name && cm.set(c.name, c));
+    out.categories = cm.size ? [...cm.values()] : DEFAULT_CATS.map((c) => Object.assign({}, c));
+    return out;
+  }
+  const HARU_MOOD = { 행복함: '최고', 즐거움: '최고', 설렘: '최고', 뿌듯함: '최고', 평온함: '좋음', 피곤함: '지침', 졸림: '지침', 우울함: '우울', 슬픔: '우울', 불안함: '우울', 스트레스: '우울', 화남: '우울' };
+  function haruRepeats(o, date) {
+    const rule = ['daily', 'weekly', 'weekdays', 'monthly', 'yearly', 'custom'].includes(o.repeat) ? o.repeat : '';
+    if (!rule || !o.date || date < o.date || (o.repeatUntil && date > o.repeatUntil)) return false;
+    const n = diffDays(o.date, date), wd = parse(date).getDay();
+    const days = Array.isArray(o.repeatDays) && o.repeatDays.length ? o.repeatDays : [parse(o.date).getDay()];
+    if (rule === 'daily') return true;
+    if (rule === 'weekly') return n % 7 === 0;
+    if (rule === 'weekdays') return days.includes(wd);
+    if (rule === 'monthly') return date.slice(8) === o.date.slice(8);
+    if (rule === 'yearly') return date.slice(5) === o.date.slice(5);
+    const iv = Math.max(1, Math.floor(Number(o.repeatInterval) || 1));
+    const months = (Number(date.slice(0, 4)) - Number(o.date.slice(0, 4))) * 12 + Number(date.slice(5, 7)) - Number(o.date.slice(5, 7));
+    if (o.repeatUnit === 'week') return days.includes(wd) && Math.floor(diffDays(weekStart(o.date), weekStart(date)) / 7) % iv === 0;
+    if (o.repeatUnit === 'month') return months % iv === 0 && date.slice(8) === o.date.slice(8);
+    if (o.repeatUnit === 'year') return (Number(date.slice(0, 4)) - Number(o.date.slice(0, 4))) % iv === 0 && date.slice(5) === o.date.slice(5);
+    return n % iv === 0;
+  }
+  function importHaru(s) {
+    // 카테고리부터 이름·색 그대로 옮겨요
+    const known = new Map(cats().map((c) => [c.name, c]));
+    const addCat = (name, color) => { name = String(name || '').trim(); if (!name) return; if (!known.has(name)) { const c = { name, color: okColor(color) }; known.set(name, c); } else if (color && /^#[0-9a-fA-F]{6}$/.test(color)) known.get(name).color = color; };
+    const evCats = Array.isArray(s.eventCategories) ? s.eventCategories : [];
+    evCats.forEach((c) => c && addCat(c.name, c.color));
+    (Array.isArray(s.sections) ? s.sections : []).forEach((n) => addCat(typeof n === 'string' ? n : n && n.name, n && n.color));
+    const evDefault = (evCats.find((c) => c && (c.name === '카테고리 미정' || c.name === '기본')) || evCats[0] || { name: '기본' }).name;
+    const todoDefault = s.todoDefaultSectionName || '기본';
+    const catName = (n, fallback) => { const name = String(n || fallback || '기본').trim() || '기본'; addCat(name); return name; };
+    const ev = [], todos = [], routines = [], log = {}, diary = {};
+    const src = { events: 0, todos: 0, routines: 0 };
+    const until = addDays(today(), 365);
+    const evs = Array.isArray(s.events) ? s.events : [];
+    const overrides = new Set(evs.filter((e) => e.repeatParent && e.repeatDate).map((e) => e.repeatParent + '|' + e.repeatDate));
+    for (const e of evs) {
+      if (!e || !e.date || !e.title || e.deleted) continue;
+      if (!e.repeatParent) src.events++;
+      const base = { title: String(e.title), start: e.allDay ? '' : (e.start || ''), end: e.allDay ? '' : (e.end || ''), place: e.location || '', cat: catName(e.category, evDefault), from: 'haru' };
+      if (['daily', 'weekly', 'weekdays', 'monthly', 'yearly', 'custom'].includes(e.repeat) && !e.repeatParent) {
+        const skip = new Set(Array.isArray(e.repeatSkip) ? e.repeatSkip : []);
+        const stop = e.repeatUntil && e.repeatUntil < until ? e.repeatUntil : until;
+        for (let d = e.date, i = 0; d <= stop && i < 800; d = addDays(d, 1), i++) {
+          if (haruRepeats(e, d) && !skip.has(d) && !overrides.has(e.id + '|' + d)) ev.push(Object.assign({ id: 'h-' + e.id + '-' + d, date: d }, base));
+        }
+      } else ev.push(Object.assign({ id: 'h-' + e.id, date: e.date }, base));
+    }
+    for (const t of Array.isArray(s.todos) ? s.todos : []) {
+      if (!t || !t.title || t.status === 'moved') continue;
+      src.todos++;
+      const h = Number(String(t.time || '').slice(0, 2));
+      const slot = t.time ? (h < 12 ? '아침' : h < 18 ? '점심' : '저녁') : '아침';
+      todos.push({ id: 'h-' + t.id, title: String(t.title), done: t.status === 'done' || t.status === 'cancelled', quad: t.important ? 0 : 1, slot, cat: catName(t.section, todoDefault), from: 'haru' });
+    }
+    const logs = s.routineLogs || {};
+    for (const r of Array.isArray(s.routines) ? s.routines : []) {
+      if (!r || !r.title) continue;
+      src.routines++;
+      const id = 'h-' + r.id;
+      const days = Array.isArray(r.days) ? r.days.map(Number) : [];
+      routines.push({ id, name: String(r.title), when: r.note ? String(r.note).slice(0, 30) : '', cat: '기본', start: r.startDate || '', freq: days.length && days.length < 7 ? { type: 'days', days, n: 2 } : { type: 'daily', days: [], n: 2 }, from: 'haru' });
+      for (const [k, v] of Object.entries(logs)) {
+        if (k.startsWith(r.id + '_') && v && v.done === true) { const d = k.slice(r.id.length + 1); (log[d] = log[d] || {})[id] = true; }
+      }
+      (r.logs || []).forEach((d) => { (log[d] = log[d] || {})[id] = true; });
+    }
+    for (const [d, j] of Object.entries(s.journals || {})) {
+      if (!j || !/^\d{4}-\d{2}-\d{2}$/.test(d)) continue;
+      const body = typeof j.text === 'string' ? j.text : '';
+      const title = typeof j.headline === 'string' ? j.headline : '';
+      if (!body && !title && !j.overallMood) continue;
+      if (db.diary[d] && (db.diary[d].body || db.diary[d].title)) continue; // lune에 이미 쓴 일기는 그대로 둬요
+      diary[d] = { title, body, mood: HARU_MOOD[j.overallMood] || '' };
+    }
+    db.categories = [...known.values()];
+    const keep = (arr, add) => { const ids = new Set(arr.map((x) => x.id)); return arr.concat(add.filter((x) => !ids.has(x.id) && !db.deleted[x.id])); };
+    const before = { e: db.events.length, t: db.todos.length, r: db.routines.length };
+    db.events = keep(db.events, ev); db.todos = keep(db.todos, todos); db.routines = keep(db.routines, routines);
+    for (const [d, v] of Object.entries(log)) db.routineLog[d] = Object.assign({}, v, db.routineLog[d] || {});
+    Object.assign(db.diary, diary);
+    save();
+    return { events: db.events.length - before.e, todos: db.todos.length - before.t, routines: db.routines.length - before.r, diary: Object.keys(diary).length, cats: db.categories.length, src, expanded: ev.length, totalTodos: todos.length, totalEvents: ev.length };
+  }
+  window.luneApp = {
+    get: () => JSON.parse(JSON.stringify(db)),
+    replace: (data, notify) => { db = Object.assign(blank(), data); save(notify !== false && notify); if (!sheet.open) render(); },
+    merge: mergeData,
+    importHaru
+  };
+  window.addEventListener('lune-cloud', () => { if (!sheet.open) render(); });
 
   render();
 })();

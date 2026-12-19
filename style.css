@@ -229,3 +229,5 @@ h2 { margin: 0; font-size: 16px; font-weight: 700; }
   .sheet[open] { animation: up .22s ease-out; }
   @keyframes up { from { transform: translateY(24px); opacity: .6; } }
 }
+.field[hidden], .tabbar[hidden] { display: none; }
+.week-dots i.rest { opacity: .3; }
