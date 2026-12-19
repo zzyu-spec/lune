@@ -91,7 +91,11 @@
   const fab = document.getElementById('fab');
   const tab = () => (location.hash.replace('#', '') || 'today');
 
-  const eventsOn = (date) => db.events.filter((e) => e.date === date).sort((a, b) => (a.start || '').localeCompare(b.start || ''));
+  // 며칠짜리 일정은 date부터 endDate까지 날마다 보여요
+  const evEnd = (e) => (e.endDate && e.endDate > e.date ? e.endDate : e.date);
+  const isMulti = (e) => evEnd(e) !== e.date;
+  const eventsOn = (date) => db.events.filter((e) => e.date <= date && evEnd(e) >= date).sort((a, b) => (isMulti(b) - isMulti(a)) || (a.start || '').localeCompare(b.start || ''));
+  const spanText = (e) => { const a = parse(e.date), b = parse(evEnd(e)); return (a.getMonth() + 1) + '월 ' + a.getDate() + '일 – ' + (a.getMonth() === b.getMonth() ? '' : (b.getMonth() + 1) + '월 ') + b.getDate() + '일'; };
 
   // 날짜를 누르면 달력이 떠서 다른 날로 갈 수 있어요
   const CAL_ICO = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>';
@@ -145,10 +149,10 @@
   }
   function eventCard(e) {
     return `<button class="event" data-act="event-edit" data-id="${e.id}">
-      <div class="time"><b>${esc(e.start || '종일')}</b><span>${esc(e.end || '')}</span></div>
+      <div class="time"><b>${esc(isMulti(e) ? '여러 날' : e.start || '종일')}</b><span>${esc(isMulti(e) ? '' : e.end || '')}</span></div>
       <div class="bar"></div>
       <div class="body"><div class="title">${esc(e.title)}</div>
-        <div class="meta"><span class="chip c-${catKey(e.cat)}">${esc(e.cat)}</span>${e.place ? `<span>${esc(e.place)}</span>` : ''}</div></div>
+        <div class="meta"><span class="chip c-${catKey(e.cat)}">${esc(e.cat)}</span>${isMulti(e) ? `<span>${esc(spanText(e))}</span>` : ''}${e.place ? `<span>${esc(e.place)}</span>` : ''}</div></div>
     </button>`;
   }
 
@@ -162,14 +166,34 @@
     const t = today();
     const pass = (e) => !ui.calSel.length || ui.calSel.includes(e.cat);
     let cells = '';
+    // 며칠짜리 일정은 주마다 줄(최대 2줄)을 정해서 이어진 막대로 그려요
+    const dayOf = (i) => { const x = new Date(y, m - 1, i - lead + 1); return x.getFullYear() + '-' + pad(x.getMonth() + 1) + '-' + pad(x.getDate()); };
+    const multi = db.events.filter((e) => isMulti(e) && pass(e)).sort((a, b) => a.date.localeCompare(b.date) || evEnd(b).localeCompare(evEnd(a)));
+    const lanes = [];
+    for (let r = 0; r < rows; r++) {
+      const ws = dayOf(r * 7), we = dayOf(r * 7 + 6);
+      const row = [[], []];
+      for (const e of multi) {
+        if (e.date > we || evEnd(e) < ws) continue;
+        const k = row.findIndex((ln) => !ln.some((o) => !(evEnd(o) < e.date || o.date > evEnd(e))));
+        if (k >= 0) row[k].push(e);
+      }
+      lanes.push(row);
+    }
     for (let i = 0; i < rows * 7; i++) {
       const n = i - lead + 1;
       if (n < 1 || n > daysIn) { cells += '<span></span>'; continue; }
       const d = y + '-' + pad(m) + '-' + pad(n);
-      const dots = eventsOn(d).filter(pass).slice(0, 3).map((e) => `<span class="dot c-${catKey(e.cat)}"></span>`).join('');
+      const dots = eventsOn(d).filter((e) => pass(e) && !isMulti(e)).slice(0, 3).map((e) => `<span class="dot c-${catKey(e.cat)}"></span>`).join('');
       const col = i % 7;
+      const bars = lanes[Math.floor(i / 7)].filter((ln) => ln.length).map((ln) => {
+        const e = ln.find((o) => o.date <= d && evEnd(o) >= d);
+        if (!e) return '<span class="span-bar empty"></span>';
+        const st = e.date === d || col === 0 || n === 1, en = evEnd(e) === d || col === 6 || n === daysIn;
+        return `<span class="span-bar c-${catKey(e.cat)} ${st ? 'st' : ''} ${en ? 'en' : ''}">${st ? esc(e.title) : ''}</span>`;
+      }).join('');
       const hol = HOLIDAYS[d];
-      cells += `<button class="cell ${col === 0 || hol ? 'sun' : col === 6 ? 'sat' : ''} ${d === t ? 'today' : ''}" data-act="cal-day" data-date="${d}" aria-pressed="${d === ui.calDay}" aria-label="${esc(label(d))}${hol ? ', ' + hol : ''}"><span class="num">${n}</span>${hol ? `<span class="hol">${hol === '대체공휴일' ? '대체' : esc(hol)}</span>` : ''}<span class="dots">${dots}</span></button>`;
+      cells += `<button class="cell ${col === 0 || hol ? 'sun' : col === 6 ? 'sat' : ''} ${d === t ? 'today' : ''}" data-act="cal-day" data-date="${d}" aria-pressed="${d === ui.calDay}" aria-label="${esc(label(d))}${hol ? ', ' + hol : ''}"><span class="num">${n}</span>${hol ? `<span class="hol">${hol === '대체공휴일' ? '대체' : esc(hol)}</span>` : ''}<span class="spans">${bars}</span><span class="dots">${dots}</span></button>`;
     }
     const list = eventsOn(ui.calDay).filter(pass);
     return `
@@ -447,13 +471,14 @@
     const isNew = !e; e = e || { date: date || today(), start: '', end: '', title: '', cat: '기본', place: '' };
     openSheet(isNew ? '일정 추가' : '일정 고치기', `
       <label class="field"><span>제목</span><input name="title" value="${esc(e.title)}" required autocomplete="off"></label>
-      <label class="field"><span>날짜</span><input type="date" name="date" value="${e.date}" required></label>
+      <div class="field-row"><label class="field"><span>시작 날짜</span><input type="date" name="date" value="${e.date}" required></label><label class="field"><span>끝 날짜</span><input type="date" name="endDate" value="${esc(isMulti(e) ? e.endDate : '')}"></label></div>
       <div class="field-row"><label class="field"><span>시작</span><input type="time" name="start" value="${esc(e.start)}"></label><label class="field"><span>끝</span><input type="time" name="end" value="${esc(e.end)}"></label></div>
       <label class="field"><span>장소</span><input name="place" value="${esc(e.place)}" autocomplete="off"></label>
       <div class="field"><span>카테고리</span>${catOptions(e.cat)}</div>`,
       (f) => {
         if (!f.title.trim()) return false;
-        const v = { title: f.title.trim(), date: f.date, start: f.start, end: f.end, place: f.place.trim(), cat: f.cat || '기본' };
+        const v = { title: f.title.trim(), date: f.date, endDate: f.endDate && f.endDate > f.date ? f.endDate : '', start: f.start, end: f.end, place: f.place.trim(), cat: f.cat || '기본' };
+        if (f.endDate && f.endDate < f.date) { alert('끝 날짜가 시작 날짜보다 빨라요.'); return false; }
         if (isNew) db.events.push(Object.assign({ id: uid() }, v)); else Object.assign(e, v);
         ui.picked = v.date; ui.calDay = v.date; ui.calMonth = v.date.slice(0, 7);
       },
@@ -845,7 +870,7 @@
         for (let d = e.date, i = 0; d <= stop && i < 800; d = addDays(d, 1), i++) {
           if (haruRepeats(e, d) && !skip.has(d) && !overrides.has(e.id + '|' + d)) ev.push(Object.assign({ id: 'h-' + e.id + '-' + d, date: d }, base));
         }
-      } else ev.push(Object.assign({ id: 'h-' + e.id, date: e.date }, base));
+      } else ev.push(Object.assign({ id: 'h-' + e.id, date: e.date, endDate: e.endDate && e.endDate > e.date ? e.endDate : '' }, base));
     }
     const tlist = Array.isArray(s.todos) ? s.todos : [];
     const tids = new Set(tlist.map((t) => t && t.id));
