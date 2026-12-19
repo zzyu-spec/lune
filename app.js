@@ -55,7 +55,7 @@
   const PEN = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>';
 
   // ---------- 화면 상태 ----------
-  const ui = { picked: today(), calMonth: today().slice(0, 7), calDay: today(), calCat: '전체', todoView: '매트릭스', diaryDay: today() };
+  const ui = { picked: today(), calMonth: today().slice(0, 7), calDay: today(), calCat: '전체', todoView: '매트릭스', todoDay: today(), diaryDay: today() };
   const app = document.getElementById('app');
   const fab = document.getElementById('fab');
   const tab = () => (location.hash.replace('#', '') || 'today');
@@ -149,39 +149,79 @@
   }
 
   // ---------- 투두 ----------
-  function todoRow(x) {
-    return `<div class="todo-wrap"><button class="todo-row ${x.done ? 'done' : ''}" data-act="todo-toggle" data-id="${x.id}" aria-pressed="${!!x.done}"><span class="check">${CHECK}</span><span class="txt">${esc(x.title)}</span></button><button class="edit" data-act="todo-edit" data-id="${x.id}" aria-label="${esc(x.title)} 고치기">${PEN}</button></div>`;
+  const md = (d) => { const x = parse(d); return (x.getMonth() + 1) + '/' + x.getDate(); };
+  const todoDay = (x) => x.date || x.due || '';
+  const onDay = (x, d) => x.date === d || (!x.date && x.due === d);
+  const overdue = (x) => !x.done && !x.rep && todoDay(x) && todoDay(x) < today();
+  function todoMeta(x, d) {
+    const bits = [];
+    if (overdue(x) && todoDay(x) !== d) bits.push(`<span style="color:var(--sun)">${md(todoDay(x))}부터 밀림</span>`);
+    else if (x.date && d && x.date !== d) bits.push(md(x.date));
+    if (x.due && x.due !== x.date) bits.push((x.due < today() && !x.done ? '<span style="color:var(--sun)">마감 ' + md(x.due) + ' 지남</span>' : '마감 ' + md(x.due)));
+    if (x.time) bits.push(esc(x.time));
+    return bits.length ? `<span class="todo-meta">${bits.join(' · ')}</span>` : '';
+  }
+  function todoRow(x, d) {
+    return `<div class="todo-wrap"><button class="todo-row ${x.done ? 'done' : ''}" data-act="todo-toggle" data-id="${x.id}" aria-pressed="${!!x.done}"><span class="check">${CHECK}</span><span class="txt">${esc(x.title)}${todoMeta(x, d)}</span></button><button class="edit" data-act="todo-edit" data-id="${x.id}" aria-label="${esc(x.title)} 고치기">${PEN}</button></div>`;
   }
   const leftText = (xs) => { const n = xs.filter((x) => !x.done).length; return xs.length ? (n ? n + '개 남음' : '다 했어요') : ''; };
+  function dayTodos(d) {
+    const list = db.todos.filter((x) => onDay(x, d));
+    if (d === today()) db.todos.forEach((x) => { if (overdue(x) && !list.includes(x)) list.push(x); });
+    return list.sort((a, b) => (a.done - b.done) || (a.time || '99').localeCompare(b.time || '99'));
+  }
   function viewTodo() {
-    const done = db.todos.filter((x) => x.done).length;
+    const d = ui.todoDay;
+    const items = dayTodos(d);
     const quad = (qi) => {
-      const q = QUADS[qi]; const its = db.todos.filter((x) => (x.quad || 0) === qi);
+      const q = QUADS[qi]; const its = items.filter((x) => (x.quad || 0) === qi);
       return `<div class="quad c-q${qi}">
         <div class="row" style="align-items:flex-start"><div class="q-title">${q.title}</div><span class="q-left">${leftText(its)}</span></div>
-        <div>${its.map(todoRow).join('')}</div>
+        <div>${its.map((x) => todoRow(x, d)).join('')}</div>
         <button class="q-add" data-act="todo-new" data-quad="${qi}">+ 추가</button>
       </div>`;
     };
-    const body = ui.todoView === '매트릭스' ? `
+    let body;
+    if (ui.todoView === '매트릭스') body = `
       <div class="matrix">
         <span></span><span class="axis">긴급함</span><span class="axis">긴급하지 않음</span>
         <span class="axis v">중요함</span>${quad(0)}${quad(1)}
         <span class="axis v">중요하지 않음</span>${quad(2)}${quad(3)}
-      </div>` : `
+      </div>`;
+    else if (ui.todoView === '시간대') body = `
       <div class="section">${SLOTS.map((s) => {
-        const its = db.todos.filter((x) => (x.slot || '아침') === s.name);
+        const its = items.filter((x) => (x.slot || '아침') === s.name);
         return `<div class="card slot">
           <div class="slot-head"><span class="slot-ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${s.icon}"/></svg></span>
           <div><b style="font-size:15px">${s.name}</b><div class="muted" style="font-size:12px">${s.range}</div></div><span class="muted" style="margin-left:auto">${leftText(its)}</span></div>
-          ${its.length ? its.map(todoRow).join('') : '<p class="muted" style="margin:4px 0">아직 없어요.</p>'}
+          ${its.length ? its.map((x) => todoRow(x, d)).join('') : '<p class="muted" style="margin:4px 0">아직 없어요.</p>'}
         </div>`;
       }).join('')}</div>`;
+    else {
+      const t = today();
+      const late = db.todos.filter(overdue);
+      const dated = db.todos.filter((x) => todoDay(x) && todoDay(x) >= t);
+      const days = [...new Set(dated.map(todoDay))].sort();
+      const none = db.todos.filter((x) => !todoDay(x) && !x.done);
+      const group = (title, its) => its.length ? `<div class="card slot"><div class="row" style="margin-bottom:4px"><b style="font-size:15px">${title}</b><span class="muted">${leftText(its)}</span></div>${its.map((x) => todoRow(x, '')).join('')}</div>` : '';
+      body = `<div class="section">
+        ${group('밀린 할 일', late)}
+        ${days.map((k) => group(k === t ? '오늘 · ' + label(k) : k === addDays(t, 1) ? '내일 · ' + label(k) : label(k), dated.filter((x) => todoDay(x) === k))).join('')}
+        ${group('날짜 없음', none)}
+        ${late.length || days.length || none.length ? '' : '<p class="empty">할 일이 없어요.</p>'}
+      </div>`;
+    }
+    const doneAny = db.todos.some((x) => x.done);
     return `
       <header class="head"><div><h1>할 일</h1></div></header>
-      <div class="seg">${['매트릭스', '시간대'].map((n) => `<button data-act="todo-view" data-view="${n}" aria-pressed="${ui.todoView === n}">${n}</button>`).join('')}</div>
+      <div class="seg" style="grid-template-columns:repeat(3, minmax(0, 1fr))">${['매트릭스', '시간대', '날짜별'].map((n) => `<button data-act="todo-view" data-view="${n}" aria-pressed="${ui.todoView === n}">${n}</button>`).join('')}</div>
+      ${ui.todoView === '날짜별' ? '' : `<div class="day-nav">
+        <button class="icon-btn" data-act="todo-day" data-step="-1" aria-label="전날"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+        <button class="day-label" data-act="todo-day" data-step="0">${esc(label(d))}${d === today() ? ' · 오늘' : ''}</button>
+        <button class="icon-btn" data-act="todo-day" data-step="1" aria-label="다음 날"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+      </div>`}
       ${body}
-      ${done ? '<button class="link-btn" data-act="todo-clear" style="align-self:center">끝낸 일 지우기</button>' : ''}`;
+      ${doneAny ? '<button class="link-btn" data-act="todo-clear" style="align-self:center">끝낸 일 지우기</button>' : ''}`;
   }
 
   // ---------- 루틴 ----------
@@ -367,16 +407,18 @@
       isNew ? null : () => { tomb(e.id); db.events = db.events.filter((x) => x.id !== e.id); });
   }
   function todoSheet(x, quad) {
-    const isNew = !x; x = x || { title: '', cat: '기본', quad: quad || 0, slot: '아침' };
+    const isNew = !x; x = x || { title: '', cat: '기본', quad: quad || 0, slot: '아침', date: ui.todoDay, due: '' };
     openSheet(isNew ? '할 일 추가' : '할 일 고치기', `
       <label class="field"><span>할 일</span><input name="title" value="${esc(x.title)}" required autocomplete="off"></label>
+      <div class="field-row"><label class="field"><span>할 날</span><input type="date" name="date" value="${esc(x.date || '')}"></label><label class="field"><span>마감</span><input type="date" name="due" value="${esc(x.due || '')}"></label></div>
       <div class="field"><span>어디에 둘까요?</span><div class="opt-grid">${QUADS.map((q, i) => `<label><input type="radio" name="quad" value="${i}" ${i === (x.quad || 0) ? 'checked' : ''}><span>${q.title}</span></label>`).join('')}</div></div>
       <div class="field"><span>언제 할까요?</span><div class="opt-grid">${SLOTS.map((s) => `<label><input type="radio" name="slot" value="${s.name}" ${s.name === (x.slot || '아침') ? 'checked' : ''}><span>${s.name}</span></label>`).join('')}</div></div>
       <div class="field"><span>카테고리</span>${catOptions(x.cat)}</div>`,
       (f) => {
         if (!f.title.trim()) return false;
-        const v = { title: f.title.trim(), quad: Number(f.quad || 0), slot: f.slot || '아침', cat: f.cat || '기본' };
+        const v = { title: f.title.trim(), date: f.date || '', due: f.due || '', quad: Number(f.quad || 0), slot: f.slot || '아침', cat: f.cat || '기본' };
         if (isNew) db.todos.push(Object.assign({ id: uid(), done: false }, v)); else Object.assign(x, v);
+        if (v.date) ui.todoDay = v.date;
       },
       isNew ? null : () => { tomb(x.id); db.todos = db.todos.filter((t) => t.id !== x.id); });
   }
@@ -461,6 +503,7 @@
       case 'cal-day': ui.calDay = el.dataset.date; break;
       case 'cal-cat': ui.calCat = el.dataset.cat; break;
       case 'todo-view': ui.todoView = el.dataset.view; break;
+      case 'todo-day': { const st = Number(el.dataset.step); ui.todoDay = st === 0 ? today() : addDays(ui.todoDay, st); break; }
       case 'todo-toggle': { const x = find(db.todos); x.done = !x.done; save(); break; }
       case 'todo-edit': todoSheet(find(db.todos)); return;
       case 'todo-new': todoSheet(null, Number(el.dataset.quad)); return;
@@ -478,7 +521,7 @@
       case 'logout': if (!confirm('로그아웃할까요? 이 기기의 기록은 남아요.')) return; localStorage.removeItem('lune:local'); cloud().signOut(); return;
       case 'import-haru': {
         el.disabled = true; el.textContent = '가져오는 중…';
-        cloud().importHaru().then((n) => { alert('하루결에서 가져왔어요.\n\n카테고리 ' + n.cats + '개\n일정: 하루결 ' + n.src.events + '개 → lune ' + n.totalEvents + '개 (반복 일정은 날짜마다 하나씩)\n할 일: 하루결 ' + n.src.todos + '개 → lune ' + n.totalTodos + '개\n루틴: ' + n.src.routines + '개\n일기: ' + n.diary + '개' + (n.events < n.totalEvents ? '\n\n이미 있던 ' + (n.totalEvents - n.events) + '개 일정은 겹치지 않게 건너뛰었어요.' : '')); render(); })
+        cloud().importHaru().then((n) => { alert('하루결에서 가져왔어요.\n\n카테고리 ' + n.cats + '개\n일정: 하루결 ' + n.src.events + '개 → lune ' + n.totalEvents + '개 (반복 일정은 날짜마다 하나씩)\n할 일: 하루결 ' + n.src.todos + '개' + (n.src.repeatTodos ? ' + 반복 ' + n.src.repeatTodos + '개' : '') + ' → lune ' + n.totalTodos + '개 (반복 할 일은 2주 전~두 달 뒤 날짜마다)\n루틴: ' + n.src.routines + '개\n일기: ' + n.diary + '개' + (n.replacedTodos ? '\n\n전에 가져온 일정 ' + n.replacedEvents + '개, 할 일 ' + n.replacedTodos + '개는 새 내용으로 바꿨어요.' : '')); render(); })
           .catch((e) => { alert(e.message || '가져오지 못했어요.'); render(); });
         return;
       }
@@ -596,12 +639,31 @@
         }
       } else ev.push(Object.assign({ id: 'h-' + e.id, date: e.date }, base));
     }
-    for (const t of Array.isArray(s.todos) ? s.todos : []) {
-      if (!t || !t.title || t.status === 'moved') continue;
-      src.todos++;
+    const tlist = Array.isArray(s.todos) ? s.todos : [];
+    const tids = new Set(tlist.map((t) => t && t.id));
+    const tomorrow = addDays(today(), 1);
+    const pushTodo = (t, date, due, id) => {
       const h = Number(String(t.time || '').slice(0, 2));
       const slot = t.time ? (h < 12 ? '아침' : h < 18 ? '점심' : '저녁') : '아침';
-      todos.push({ id: 'h-' + t.id, title: String(t.title), done: t.status === 'done' || t.status === 'cancelled', quad: t.important ? 0 : 1, slot, cat: catName(t.section, todoDefault), from: 'haru' });
+      const key = due || date;
+      const urgent = !!key && key <= tomorrow;
+      const quad = t.important ? (urgent ? 0 : 1) : (urgent ? 2 : 3);
+      todos.push({ id: 'h-' + id, title: String(t.title), date: date || '', due: due || '', time: t.time || '', done: t.status === 'done' || t.status === 'cancelled', quad, slot, cat: catName(t.section, todoDefault), from: 'haru', rep: String(id).includes('::') });
+    };
+    for (const t of tlist) {
+      if (!t || !t.title || t.status === 'moved' || t.repeatSkip) continue;
+      const isMaster = ['daily', 'weekly', 'weekdays', 'monthly', 'yearly', 'custom'].includes(t.repeat) && !t.repeatParent;
+      if (!isMaster) { src.todos++; pushTodo(t, t.date, t.due, t.id); continue; }
+      // 반복 할 일은 2주 전부터 두 달 뒤까지 날짜마다 하나씩 만들어요
+      src.repeatTodos = (src.repeatTodos || 0) + 1;
+      const skip = new Set(Array.isArray(t.repeatSkip) ? t.repeatSkip : []);
+      let from = addDays(today(), -14); if (t.date > from) from = t.date;
+      const stop = t.repeatUntil && t.repeatUntil < addDays(today(), 60) ? t.repeatUntil : addDays(today(), 60);
+      for (let d = from, i = 0; d <= stop && i < 400; d = addDays(d, 1), i++) {
+        if (!haruRepeats(t, d) || skip.has(d) || tids.has(t.id + '::' + d)) continue;
+        const shift = diffDays(t.date, d);
+        pushTodo(Object.assign({}, t, { status: d === t.date ? t.status : 'open' }), d, t.due ? addDays(t.due, shift) : '', t.id + '::' + d);
+      }
     }
     const logs = s.routineLogs || {};
     for (const r of Array.isArray(s.routines) ? s.routines : []) {
@@ -624,13 +686,20 @@
       diary[d] = { title, body, mood: HARU_MOOD[j.overallMood] || '' };
     }
     db.categories = [...known.values()];
+    // 다시 가져오면 하루결에서 온 일정·할 일은 새 내용으로 바꿔요 (lune에서 끝낸 표시는 그대로)
+    const replaceHaru = (arr, add) => {
+      const old = new Map(arr.filter((x) => x.from === 'haru').map((x) => [x.id, x]));
+      const mine = arr.filter((x) => x.from !== 'haru');
+      const fresh = add.filter((x) => !db.deleted[x.id]).map((x) => { const o = old.get(x.id); return o && o.done && 'done' in x ? Object.assign(x, { done: true }) : x; });
+      return mine.concat(fresh);
+    };
     const keep = (arr, add) => { const ids = new Set(arr.map((x) => x.id)); return arr.concat(add.filter((x) => !ids.has(x.id) && !db.deleted[x.id])); };
-    const before = { e: db.events.length, t: db.todos.length, r: db.routines.length };
-    db.events = keep(db.events, ev); db.todos = keep(db.todos, todos); db.routines = keep(db.routines, routines);
+    const before = { e: db.events.filter((x) => x.from === 'haru').length, t: db.todos.filter((x) => x.from === 'haru').length, r: db.routines.length };
+    db.events = replaceHaru(db.events, ev); db.todos = replaceHaru(db.todos, todos); db.routines = keep(db.routines, routines);
     for (const [d, v] of Object.entries(log)) db.routineLog[d] = Object.assign({}, v, db.routineLog[d] || {});
     Object.assign(db.diary, diary);
     save();
-    return { events: db.events.length - before.e, todos: db.todos.length - before.t, routines: db.routines.length - before.r, diary: Object.keys(diary).length, cats: db.categories.length, src, expanded: ev.length, totalTodos: todos.length, totalEvents: ev.length };
+    return { replacedEvents: before.e, replacedTodos: before.t, events: ev.length, todos: todos.length, routines: db.routines.length - before.r, diary: Object.keys(diary).length, cats: db.categories.length, src, expanded: ev.length, totalTodos: todos.length, totalEvents: ev.length };
   }
   window.luneApp = {
     get: () => JSON.parse(JSON.stringify(db)),
