@@ -290,7 +290,7 @@ h2 { margin: 0; font-size: 16px; font-weight: 700; }
 .pc { position: relative; }
 .head h1 .pc, .q-title .pc, .sheet-head h2 .pc, .ring b .pc, .past .d b .pc, .diary-card input .pc { top: var(--lift, 0); }
 /* 본문 자간 -0.07em (2026-12-19 혜준 님 선택). 느좋체 제목은 원래 자간, 숫자는 붙지 않게 조금만 줄여요 */
-body { letter-spacing: -0.07em; word-spacing: 0.12em; }
+body { letter-spacing: -0.07em; word-spacing: 0.2em; }
 .head h1, .q-title, .sheet-head h2, .ring b, .past .d b { word-spacing: 0; }
 button, input, textarea, select { letter-spacing: inherit; }
 .head h1, .q-title, .sheet-head h2, .ring b, .past .d b { letter-spacing: 0; }
