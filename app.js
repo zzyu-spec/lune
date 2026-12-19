@@ -49,12 +49,24 @@
   const KEY = 'naeharu:v1';
 
   // ---------- 저장 ----------
-  const blank = () => ({ categories: DEFAULT_CATS.map((c) => Object.assign({}, c)), todoCats: DEFAULT_TCATS.map((c) => Object.assign({}, c)), events: [], todos: [], bag: [], bagDone: {}, routines: [], routineLog: {}, diary: {}, deleted: {} });
+  const blank = () => ({ categories: DEFAULT_CATS.map((c) => Object.assign({}, c)), todoCats: DEFAULT_TCATS.map((c) => Object.assign({}, c)), events: [], todos: [], bag: [], bagDays: {}, bagDone: {}, routines: [], routineLog: {}, diary: {}, deleted: {} });
   let db = load();
   function load() {
-    try { const d = JSON.parse(localStorage.getItem(KEY)); const v = d ? Object.assign(blank(), d) : blank(); if (!Array.isArray(v.categories) || !v.categories.length) v.categories = blank().categories; if (d && !(Array.isArray(d.todoCats) && d.todoCats.length)) delete v.todoCats; splitCats(v); return v; }
+    try { const d = JSON.parse(localStorage.getItem(KEY)); const v = d ? Object.assign(blank(), d) : blank(); if (!Array.isArray(v.categories) || !v.categories.length) v.categories = blank().categories; if (d && !(Array.isArray(d.todoCats) && d.todoCats.length)) delete v.todoCats; splitCats(v); migrateBag(v); return v; }
     catch (e) { return blank(); }
   }
+  // 가방 속은 날마다 따로예요. 예전에 날짜 없이 쓰던 목록은 오늘 목록으로 옮겨요
+  function migrateBag(v) {
+    if (!v.bagDays || typeof v.bagDays !== 'object') v.bagDays = {};
+    const old = Array.isArray(v.bag) ? v.bag.filter((b) => b && !(v.deleted || {})[b.id]) : [];
+    if (old.length) {
+      const t = new Date(); const d = t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0'); const cur = v.bagDays[d] || [];
+      const ids = new Set(Object.values(v.bagDays).flat().map((b) => b.id));
+      v.bagDays[d] = cur.concat(old.filter((b) => !ids.has(b.id)));
+    }
+    v.bag = [];
+  }
+  const dayBag = (d) => db.bagDays[d] || [];
   // 예전 기록: 일정·할 일 카테고리가 한데 있었으면 할 일이 쓰는 것만 따로 떼어요
   function splitCats(v) {
     if (Array.isArray(v.todoCats) && v.todoCats.length) return;
@@ -112,7 +124,8 @@
     const days = [...Array(7)].map((_, i) => addDays(ws, i));
     const evs = eventsOn(sel);
     const bagDone = db.bagDone[sel] || {};
-    const packed = db.bag.filter((b) => bagDone[b.id]).length;
+    const bagList = dayBag(sel);
+    const packed = bagList.filter((b) => bagDone[b.id]).length;
     const left = db.todos.filter((x) => !x.done).length;
     return `
       <header class="head">
@@ -133,12 +146,11 @@
       </div>
       ${days.includes(sel) ? '' : `<p class="week-range">${esc(shortDate(ws))} – ${esc(shortDate(addDays(ws, 6)))}</p>`}
       <section class="card section">
-        <div class="row"><h2>가방 속</h2><span class="muted">${packed}/${db.bag.length} 챙김</span></div>
+        <div class="row"><div class="bag-title"><h2>가방 속</h2>${bagList.length ? `<span class="muted">${packed}/${bagList.length} 챙김</span>` : ''}</div>${bagList.length ? '<button class="link-btn" data-act="bag-manage">목록 고치기</button>' : ''}</div>
         <div class="bag">
-          ${db.bag.map((b) => `<button class="bag-item" data-act="bag" data-id="${b.id}" aria-pressed="${!!bagDone[b.id]}">${bagDone[b.id] ? CHECK : ''}${esc(b.name)}</button>`).join('')}
+          ${bagList.map((b) => `<button class="bag-item" data-act="bag" data-id="${b.id}" aria-pressed="${!!bagDone[b.id]}">${bagDone[b.id] ? CHECK : ''}${esc(b.name)}</button>`).join('')}
           <button class="bag-item bag-add" data-act="bag-new">+ 챙길 것</button>
         </div>
-        ${db.bag.length ? '<button class="link-btn" data-act="bag-manage" style="align-self:flex-start">목록 고치기</button>' : ''}
       </section>
       <section class="section">
         <div class="row"><h2>${rel(sel) ? rel(sel) + ' 일정' : esc(shortDate(sel)) + ' 일정'}</h2><a class="link-btn" href="#calendar">캘린더에서 보기</a></div>
@@ -554,9 +566,10 @@
       (f) => {
         if (!f.name.trim()) return false;
         const v = { name: f.name.trim() };
-        if (isNew) db.bag.push(Object.assign({ id: uid() }, v)); else Object.assign(b, v);
+        const d = ui.picked;
+        if (isNew) db.bagDays[d] = dayBag(d).concat(Object.assign({ id: uid() }, v)); else Object.assign(b, v);
       },
-      isNew ? null : () => { tomb(b.id); db.bag = db.bag.filter((x) => x.id !== b.id); });
+      isNew ? null : () => { tomb(b.id); const d = ui.picked; db.bagDays[d] = dayBag(d).filter((x) => x.id !== b.id); if (!db.bagDays[d].length) delete db.bagDays[d]; });
   }
   function catSheet(i, kind = 'k') {
     const isT = kind === 't';
@@ -585,7 +598,7 @@
       });
   }
   function bagManage() {
-    openSheet('가방 속 목록', `<p class="muted" style="margin:0">고칠 항목을 눌러 주세요.</p><div class="bag">${db.bag.map((b) => `<button type="button" class="bag-item" data-act="bag-edit" data-id="${b.id}">${esc(b.name)}</button>`).join('')}</div>`, () => {});
+    openSheet('가방 속 목록', `<p class="muted" style="margin:0">고칠 항목을 눌러 주세요.</p><div class="bag">${dayBag(ui.picked).map((b) => `<button type="button" class="bag-item" data-act="bag-edit" data-id="${b.id}">${esc(b.name)}</button>`).join('')}</div>`, () => {});
   }
 
   // ---------- 누르기 ----------
@@ -601,7 +614,7 @@
       case 'bag': { const m = db.bagDone[ui.picked] = db.bagDone[ui.picked] || {}; m[id] = !m[id]; save(); break; }
       case 'bag-new': bagSheet(); return;
       case 'bag-manage': bagManage(); return;
-      case 'bag-edit': sheet.close(); bagSheet(find(db.bag)); return;
+      case 'bag-edit': sheet.close(); bagSheet(find(dayBag(ui.picked))); return;
       case 'event-edit': eventSheet(find(db.events)); return;
       case 'month': { const [y, m] = ui.calMonth.split('-').map(Number); const d = new Date(y, m - 1 + Number(el.dataset.step), 1); ui.calMonth = d.getFullYear() + '-' + pad(d.getMonth() + 1); break; }
       case 'cal-day': ui.calDay = el.dataset.date; break;
@@ -808,7 +821,7 @@
       const d = JSON.parse(txt);
       if (!d || !Array.isArray(d.events)) throw new Error('bad');
       if (!confirm('지금 기록을 백업 파일 내용으로 바꿀까요?')) return;
-      db = Object.assign(blank(), d); if (!(Array.isArray(d.todoCats) && d.todoCats.length)) { delete db.todoCats; splitCats(db); } save(); location.hash = '#today'; render();
+      db = Object.assign(blank(), d); if (!(Array.isArray(d.todoCats) && d.todoCats.length)) { delete db.todoCats; splitCats(db); } migrateBag(db); save(); location.hash = '#today'; render();
     }).catch(() => alert('이 파일은 불러올 수 없어요.'));
   });
 
@@ -827,6 +840,14 @@
       (local[key] || []).forEach((x) => map.set(x.id, x));
       out[key] = [...map.values()].filter((x) => !deleted[x.id]);
     }
+    const bd = {};
+    for (const src of [remote.bagDays || {}, local.bagDays || {}]) for (const [d, list] of Object.entries(src)) {
+      const m = new Map((bd[d] || []).map((b) => [b.id, b]));
+      (Array.isArray(list) ? list : []).forEach((b) => b && m.set(b.id, b));
+      bd[d] = [...m.values()].filter((b) => !deleted[b.id]);
+      if (!bd[d].length) delete bd[d];
+    }
+    out.bagDays = bd;
     for (const key of ['bagDone', 'routineLog']) {
       const m = {};
       for (const src of [remote[key] || {}, local[key] || {}]) for (const [d, v] of Object.entries(src)) m[d] = Object.assign({}, m[d] || {}, v);
@@ -850,6 +871,7 @@
       if (tm.size) out.todoCats = [...tm.values()]; else { delete out.todoCats; splitCats(out); }
       out.catRev = lr; out.catFix = Math.max(local.catFix || 0, remote.catFix || 0);
     }
+    migrateBag(out);
     return out;
   }
   const HARU_MOOD = { 행복함: '최고', 즐거움: '최고', 설렘: '최고', 뿌듯함: '최고', 평온함: '좋음', 피곤함: '지침', 졸림: '지침', 우울함: '우울', 슬픔: '우울', 불안함: '우울', 스트레스: '우울', 화남: '우울' };
@@ -1011,7 +1033,7 @@
   window.luneApp = {
     fixCats,
     get: () => JSON.parse(JSON.stringify(db)),
-    replace: (data, notify) => { db = Object.assign(blank(), data); if (!(Array.isArray(data.todoCats) && data.todoCats.length)) { delete db.todoCats; splitCats(db); } save(notify !== false && notify); const typing = document.activeElement && document.activeElement.closest && document.activeElement.closest('#diary-form'); if (!sheet.open && !typing) render(); },
+    replace: (data, notify) => { db = Object.assign(blank(), data); migrateBag(db); if (!(Array.isArray(data.todoCats) && data.todoCats.length)) { delete db.todoCats; splitCats(db); } save(notify !== false && notify); const typing = document.activeElement && document.activeElement.closest && document.activeElement.closest('#diary-form'); if (!sheet.open && !typing) render(); },
     merge: mergeData,
     importHaru
   };
