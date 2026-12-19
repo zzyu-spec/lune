@@ -88,8 +88,8 @@
 
   // 날짜를 누르면 달력이 떠서 다른 날로 갈 수 있어요
   const CAL_ICO = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>';
-  function dateJump(key, d, cls) {
-    return `<span class="date-jump ${cls}"><span class="date-jump-text">${esc(label(d))}${d === today() ? ' · 오늘' : ''}${CAL_ICO}</span><input type="date" data-jump="${key}" value="${d}" aria-label="날짜 고르기, 지금 ${esc(label(d))}"></span>`;
+  function dateJump(key, d, cls, noToday) {
+    return `<span class="date-jump ${cls}"><span class="date-jump-text">${esc(label(d))}${d === today() && !noToday ? ' · 오늘' : ''}${CAL_ICO}</span><input type="date" data-jump="${key}" value="${d}" aria-label="날짜 고르기, 지금 ${esc(label(d))}"></span>`;
   }
 
   // ---------- 오늘 ----------
@@ -239,7 +239,7 @@
       const group = (title, its) => its.length ? `<div class="card slot"><div class="row" style="margin-bottom:4px"><b style="font-size:15px">${title}</b><span class="muted">${leftText(its)}</span></div>${its.map((x) => todoRow(x, '')).join('')}</div>` : '';
       body = `<div class="section">
         ${group('밀린 할 일', late)}
-        ${days.map((k) => group(k === t ? '오늘 · ' + label(k) : k === addDays(t, 1) ? '내일 · ' + label(k) : label(k), dated.filter((x) => todoDay(x) === k))).join('')}
+        ${days.map((k) => group(label(k), dated.filter((x) => todoDay(x) === k))).join('')}
         ${group('날짜 없음', none)}
         ${late.length || days.length || none.length ? '' : '<p class="empty">할 일이 없어요.</p>'}
       </div>`;
@@ -250,7 +250,7 @@
       <div class="seg" style="grid-template-columns:repeat(3, minmax(0, 1fr))">${['매트릭스', '시간대', '날짜별'].map((n) => `<button data-act="todo-view" data-view="${n}" aria-pressed="${ui.todoView === n}">${n}</button>`).join('')}</div>
       ${ui.todoView === '날짜별' ? '' : `<div class="day-nav">
         <button class="icon-btn" data-act="todo-day" data-step="-1" aria-label="전날"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
-        ${dateJump('todoDay', d, 'day-label')}
+        ${dateJump('todoDay', d, 'day-label', true)}
         <button class="icon-btn" data-act="todo-day" data-step="1" aria-label="다음 날"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
       </div>${d !== today() ? '<button class="link-btn back-today" data-act="todo-day" data-step="0">오늘로 돌아가기</button>' : ''}`}
       ${body}
