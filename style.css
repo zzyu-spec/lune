@@ -174,7 +174,7 @@ h2 { margin: 0; font-size: 16px; font-weight: 700; }
 .diary-card { display: flex; flex-direction: column; gap: 10px; }
 .diary-card label { font-size: 13px; color: var(--muted); }
 .diary-card input { border: none; outline: none; background: transparent; font-family: 'Neujoh', 'Paperlogy', sans-serif; font-size: 22px; padding: 0; }
-.diary-card textarea { border: none; outline: none; resize: none; background: transparent; font-size: 15px; line-height: 1.75; min-height: 150px; padding: 0; }
+.diary-card textarea { border: none; outline: none; resize: none; background: transparent; font-size: 15px; line-height: 1.75; min-height: 150px; padding: 0; overflow: hidden; }
 .diary-card hr { border: none; height: 1px; background: var(--soft); margin: 0; width: 100%; }
 .past { display: flex; gap: 14px; align-items: center; background: var(--surface); border-radius: 18px; padding: 14px 16px; border: none; width: 100%; text-align: left; box-shadow: var(--shadow); }
 .past .d { width: 44px; text-align: center; flex-shrink: 0; }

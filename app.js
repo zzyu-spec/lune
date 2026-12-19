@@ -372,7 +372,7 @@
         <textarea name="body" aria-label="일기 내용" placeholder="오늘 있었던 일을 적어 보세요">${esc(e.body || '')}</textarea>
         <div class="photo-strip" id="diary-photos" data-date="${d}"></div>
         <label class="bag-item bag-add photo-add">+ 사진 넣기<input type="file" accept="image/*" multiple id="photo-pick" hidden></label>
-        <div class="row" style="align-items:center"><span class="muted" id="d-count">${(e.body || '').length}자</span><button class="btn primary" type="submit" style="height:40px">저장</button></div>
+        <div class="row" style="align-items:center"><span class="muted" id="d-count">${(e.body || '').length}자</span><span class="muted" id="d-saved" aria-live="polite"></span></div>
       </form>
       <section class="section">
         <h2>지난 기록</h2>
@@ -453,11 +453,11 @@
     fab.hidden = !['today', 'calendar', 'todo', 'routine'].includes(t);
     fab.setAttribute('aria-label', { today: '일정 추가', calendar: '일정 추가', todo: '할 일 추가', routine: '루틴 추가' }[t] || '추가하기');
     document.querySelector('.tabbar').hidden = t === 'login';
-    if (t === 'diary') paintPhotos();
+    if (t === 'diary') { paintPhotos(); growDiary(app.querySelector('#diary-form textarea')); }
     liftPunct(app);
     document.title = { today: '오늘', calendar: '캘린더', todo: '할 일', routine: '루틴', diary: '일기', settings: '설정', login: '로그인' }[t] + ' · lune';
   }
-  window.addEventListener('hashchange', () => { render(); window.scrollTo(0, 0); });
+  window.addEventListener('hashchange', () => { saveDiary(); render(); window.scrollTo(0, 0); });
 
   // ---------- 입력 시트 ----------
   const sheet = document.getElementById('sheet');
@@ -615,8 +615,8 @@
       case 'routine-tick': { const t = today(); const m = db.routineLog[t] = db.routineLog[t] || {}; m[id] = !m[id]; save(); break; }
       case 'routine-edit': routineSheet(find(db.routines)); return;
       case 'mood': { const d = ui.diaryDay; db.diary[d] = Object.assign(db.diary[d] || {}, readDiary(), { mood: el.dataset.mood }); save(); break; }
-      case 'diary-open': ui.diaryDay = el.dataset.date; window.scrollTo(0, 0); break;
-      case 'diary-today': ui.diaryDay = today(); break;
+      case 'diary-open': saveDiary(); ui.diaryDay = el.dataset.date; window.scrollTo(0, 0); break;
+      case 'diary-today': saveDiary(); ui.diaryDay = today(); break;
       case 'export': exportData(); return;
       case 'photo-del': { const d = ui.diaryDay; if (!confirm('이 사진을 뺄까요?')) return; phGet(d).then((list) => { list.splice(Number(el.dataset.i), 1); return phPut(d, list); }).then(() => render()); return; }
       case 'photo-big': el.classList.toggle('big'); return;
@@ -652,13 +652,31 @@
     }
     if (ev.target.id !== 'diary-form') return;
     ev.preventDefault();
+    saveDiary();
+  });
+  // 일기는 쓰는 대로 저장돼요 (멈추고 1초 뒤, 칸을 벗어날 때, 앱을 닫을 때)
+  let diaryTimer = null;
+  function saveDiary() {
+    clearTimeout(diaryTimer); diaryTimer = null;
+    const f = document.getElementById('diary-form'); if (!f) return;
     const d = ui.diaryDay; const v = readDiary();
     const cur = db.diary[d] || {};
-    if (!v.body.trim() && !cur.title && !cur.mood && !cur.ph) { delete db.diary[d]; } else { db.diary[d] = Object.assign(db.diary[d] || {}, v); }
-    save(); render();
-    const b = document.querySelector('#diary-form .btn'); if (b) { b.textContent = '저장했어요'; setTimeout(() => { b.textContent = '저장'; }, 1500); }
+    if ((cur.body || '') === v.body) return;
+    if (!v.body.trim() && !cur.title && !cur.mood && !cur.ph) delete db.diary[d]; else db.diary[d] = Object.assign(cur, v);
+    save();
+    const h = document.getElementById('d-saved'); if (h) h.textContent = '저장됨';
+  }
+  function growDiary(ta) { if (!ta) return; ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + 'px'; }
+  document.addEventListener('input', (ev) => {
+    if (ev.target.name !== 'body' || !ev.target.closest('#diary-form')) return;
+    document.getElementById('d-count').textContent = ev.target.value.length + '자';
+    const h = document.getElementById('d-saved'); if (h) h.textContent = '';
+    growDiary(ev.target);
+    clearTimeout(diaryTimer); diaryTimer = setTimeout(saveDiary, 1000);
   });
-  document.addEventListener('input', (ev) => { if (ev.target.name === 'body' && ev.target.closest('#diary-form')) document.getElementById('d-count').textContent = ev.target.value.length + '자'; });
+  document.addEventListener('focusout', (ev) => { if (ev.target.name === 'body' && ev.target.closest('#diary-form')) saveDiary(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) saveDiary(); });
+  window.addEventListener('pagehide', saveDiary);
 
   // 주간 달력을 옆으로 밀면 지난주·다음 주로 가요
   let swipeX = null, swipeY = null;
@@ -779,7 +797,7 @@
   }
   document.addEventListener('change', (ev) => {
     const j = ev.target.dataset && ev.target.dataset.jump;
-    if (j && /^\d{4}-\d{2}-\d{2}$/.test(ev.target.value)) { ui[j] = ev.target.value; if (j === 'picked') ui.weekOf = ev.target.value; render(); return; }
+    if (j && /^\d{4}-\d{2}-\d{2}$/.test(ev.target.value)) { if (j === 'diaryDay') saveDiary(); ui[j] = ev.target.value; if (j === 'picked') ui.weekOf = ev.target.value; render(); return; }
     if (ev.target.id === 'photo-pick' && ev.target.files.length) { addPhotos(ui.diaryDay, [...ev.target.files]); return; }
     if (ev.target.id === 'haru-photo-file' && ev.target.files[0]) {
       ev.target.files[0].text().then((txt) => photosFromBackup(JSON.parse(txt))).then((n) => { alert(n.days ? '백업 파일에서 사진 ' + n.photos + '장(' + n.days + '일치)을 가져왔어요.\n사진은 이 기기에만 저장돼요.' : '이 파일에는 일기 사진이 없어요.'); render(); }).catch(() => alert('이 파일은 읽을 수 없어요.'));
@@ -993,7 +1011,7 @@
   window.luneApp = {
     fixCats,
     get: () => JSON.parse(JSON.stringify(db)),
-    replace: (data, notify) => { db = Object.assign(blank(), data); if (!(Array.isArray(data.todoCats) && data.todoCats.length)) { delete db.todoCats; splitCats(db); } save(notify !== false && notify); if (!sheet.open) render(); },
+    replace: (data, notify) => { db = Object.assign(blank(), data); if (!(Array.isArray(data.todoCats) && data.todoCats.length)) { delete db.todoCats; splitCats(db); } save(notify !== false && notify); const typing = document.activeElement && document.activeElement.closest && document.activeElement.closest('#diary-form'); if (!sheet.open && !typing) render(); },
     merge: mergeData,
     importHaru
   };
