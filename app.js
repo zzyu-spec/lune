@@ -163,7 +163,7 @@
     return `
       <header class="head">
         <div>${dateJump('picked', sel, 'head-date', true)}<h1>${rel(sel) || shortDate(sel)}</h1></div>
-        <div class="head-actions">${sel !== t ? '<button class="btn ghost back-today" data-act="pick" data-date="' + t + '" style="height:40px">오늘로</button>' : ''}<a class="icon-btn" href="#settings" aria-label="설정"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></a></div>
+        <div class="head-actions">${sel !== t ? '<button class="btn ghost back-today" data-act="pick" data-date="' + t + '" style="height:40px">오늘로</button>' : ''}<a class="icon-btn" href="#search" aria-label="검색"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></a><a class="icon-btn" href="#settings" aria-label="설정"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></a></div>
       </header>
       <div class="week-nav">
       <button class="icon-btn week-step" data-act="week" data-step="-1" aria-label="지난주"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
@@ -481,7 +481,51 @@
   }
 
   // ---------- 그리기 ----------
-  const VIEWS = { today: viewToday, calendar: viewCalendar, todo: viewTodo, routine: viewRoutine, diary: viewDiary, settings: viewSettings, login: viewLogin };
+  // ---------- 검색 ----------
+  const SKINDS = ['전체', '일정', '할 일', '루틴', '일기'];
+  const SEARCH_ICO = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>';
+  function viewSearch() {
+    const k = ui.sKind || '전체';
+    return `
+      <header class="head"><div><p>일정 · 할 일 · 루틴 · 일기</p><h1>검색</h1></div></header>
+      <label class="search-box">${SEARCH_ICO}<input id="search-q" type="search" value="${esc(ui.q || '')}" placeholder="찾고 싶은 말을 적어 보세요" autocomplete="off" enterkeyhint="search" aria-label="검색어"></label>
+      <div class="pills">${SKINDS.map((n) => `<button class="pill" data-act="search-kind" data-kind="${n}" aria-pressed="${n === k}">${n}</button>`).join('')}</div>
+      <div id="search-res" class="section">${searchResults()}</div>`;
+  }
+  function searchResults() {
+    const q = (ui.q || '').trim().toLowerCase(); const k = ui.sKind || '전체';
+    if (!q) return '<p class="empty">제목, 메모, 장소, 일기 내용으로 찾을 수 있어요.</p>';
+    const has = (...xs) => xs.some((v) => String(v || '').toLowerCase().includes(q));
+    const re = new RegExp(esc(q).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
+    const mark = (v) => esc(v).replace(re, (m) => '<mark>' + m + '</mark>');
+    const snip = (v) => { const str = String(v || '').replace(/\s+/g, ' '); const i = str.toLowerCase().indexOf(q); if (i < 0) return ''; const a = Math.max(0, i - 16); return (a ? '…' : '') + str.slice(a, i + q.length + 30) + (i + q.length + 30 < str.length ? '…' : ''); };
+    const t = today(); const near = (d) => (d ? Math.abs(diffDays(t, d)) : 99999);
+    const groups = [];
+    if (k === '전체' || k === '일정') groups.push(['일정', db.events.filter((e) => has(e.title, e.place, e.memo)).sort((a, b) => near(a.date) - near(b.date)).map((e) => ({
+      act: `data-act="event-edit" data-id="${e.id}"`, title: e.title, dot: 'c-' + catKey(e.cat),
+      meta: [isRep(e) ? repText(e) : isMulti(e) ? spanText(e) : label(e.date), e.place].filter(Boolean).join(' · '),
+      extra: has(e.title) ? '' : snip(e.memo) || snip(e.place) }))]);
+    if (k === '전체' || k === '할 일') groups.push(['할 일', db.todos.filter((x) => has(x.title, x.memo, ...subs(x).map((sb) => sb.title))).sort((a, b) => (a.done - b.done) || near(todoDay(a)) - near(todoDay(b))).map((x) => ({
+      act: `data-act="todo-edit" data-id="${x.id}"`, title: x.title, dot: 'c-t' + Math.max(0, tcats().findIndex((c) => c.name === x.cat)), done: x.done,
+      meta: [isRep(x) ? repText(x) : todoDay(x) ? label(todoDay(x)) : '날짜 없음', x.done ? '끝냄' : ''].filter(Boolean).join(' · '),
+      extra: has(x.title) ? '' : snip(x.memo) || snip(subs(x).map((sb) => sb.title).join(', ')) }))]);
+    if (k === '전체' || k === '루틴') groups.push(['루틴', db.routines.filter((r) => has(r.name, r.when)).map((r) => ({
+      act: `data-act="routine-edit" data-id="${r.id}"`, title: r.name, dot: 'c-' + catKey(r.cat), meta: freqText(r) + (r.when ? ' · ' + r.when : ''), extra: '' }))]);
+    if (k === '전체' || k === '일기') groups.push(['일기', Object.keys(db.diary).filter((d) => { const e = db.diary[d] || {}; return has(e.title, e.body); }).sort((a, b) => b.localeCompare(a)).map((d) => {
+      const e = db.diary[d]; return { act: `data-act="search-diary" data-date="${d}"`, title: e.title || label(d), dot: '', meta: e.title ? label(d) : '', extra: snip(e.body) || '' }; })]);
+    const total = groups.reduce((n, g) => n + g[1].length, 0);
+    if (!total) return `<p class="empty">"${esc(ui.q.trim())}"${k === '전체' ? '' : ' (' + k + ')'}에 맞는 기록이 없어요.</p>`;
+    return groups.filter((g) => g[1].length).map(([name, list]) => `
+      <div class="row s-head"><h2>${name}</h2><span class="muted">${list.length}개</span></div>
+      ${list.slice(0, 30).map((r) => `<button class="s-row ${r.done ? 'done' : ''}" ${r.act}>${r.dot ? `<span class="dot ${r.dot}"></span>` : '<span class="dot s-diary"></span>'}<span class="s-main"><span class="s-title">${mark(r.title)}</span>${r.meta ? `<span class="s-meta">${esc(r.meta)}</span>` : ''}${r.extra ? `<span class="s-extra">${mark(r.extra)}</span>` : ''}</span></button>`).join('')}
+      ${list.length > 30 ? `<p class="muted" style="margin:0">${list.length - 30}개 더 있어요. 말을 더 붙여서 찾아보세요.</p>` : ''}`).join('');
+  }
+  document.addEventListener('input', (ev) => {
+    if (ev.target.id !== 'search-q') return;
+    ui.q = ev.target.value;
+    const box = document.getElementById('search-res'); if (box) { box.innerHTML = searchResults(); liftPunct(box); }
+  });
+  const VIEWS = { search: viewSearch, today: viewToday, calendar: viewCalendar, todo: viewTodo, routine: viewRoutine, diary: viewDiary, settings: viewSettings, login: viewLogin };
   // 느좋체는 : · – ~ / 가 숫자보다 낮게 앉아서, 느좋체로 쓴 곳에서만 글자 높이 가운데로 살짝 올려요 (페이퍼로지는 원래 가운데예요)
   const PUNCT = { ':': '-0.1em', '·': '-0.045em', '–': '-0.05em', '-': '-0.05em', '~': '-0.07em', '/': '-0.035em' };
   function liftPunct(root) {
@@ -507,9 +551,10 @@
     fab.hidden = !['today', 'calendar', 'todo', 'routine'].includes(t);
     fab.setAttribute('aria-label', { today: '일정 추가', calendar: '일정 추가', todo: '할 일 추가', routine: '루틴 추가' }[t] || '추가하기');
     document.querySelector('.tabbar').hidden = t === 'login';
+    if (t === 'search') { const q = document.getElementById('search-q'); if (q && !ui.q) setTimeout(() => q.focus(), 60); }
     if (t === 'diary') { paintPhotos(); growDiary(app.querySelector('#diary-form textarea')); }
     liftPunct(app);
-    document.title = { today: '오늘', calendar: '캘린더', todo: '할 일', routine: '루틴', diary: '일기', settings: '설정', login: '로그인' }[t] + ' · lune';
+    document.title = { today: '오늘', calendar: '캘린더', todo: '할 일', routine: '루틴', diary: '일기', settings: '설정', login: '로그인', search: '검색' }[t] + ' · lune';
   }
   window.addEventListener('hashchange', () => { saveDiary(); render(); window.scrollTo(0, 0); });
 
@@ -730,6 +775,8 @@
       case 'todo-toggle': { const x = find(db.todos); const o = el.dataset.occ; if (o && isRep(x)) { x.doneOn = Object.assign({}, x.doneOn); if (x.doneOn[o]) delete x.doneOn[o]; else x.doneOn[o] = true; } else x.done = !x.done; save(); break; }
       case 'todo-edit': todoSheet(find(db.todos), null, el.dataset.occ); return;
       case 'todo-move': moveTodo('move', el.dataset.to); return;
+      case 'search-kind': ui.sKind = el.dataset.kind; document.querySelectorAll('[data-act=search-kind]').forEach((b) => b.setAttribute('aria-pressed', b === el)); { const box = document.getElementById('search-res'); if (box) { box.innerHTML = searchResults(); liftPunct(box); } } return;
+      case 'search-diary': ui.diaryDay = el.dataset.date; location.hash = '#diary'; return;
       case 'sub-add': addSubLine(); return;
       case 'sub-x': el.closest('.sub-line').remove(); return;
       case 'sub-toggle': { const x = find(db.todos); const sb = subs(x).find((k) => k.id === el.dataset.sid); if (!sb) return; const o = el.dataset.occ; if (o && isRep(x)) { x.subOn = Object.assign({}, x.subOn); const m = x.subOn[o] = Object.assign({}, x.subOn[o]); if (m[sb.id]) delete m[sb.id]; else m[sb.id] = true; } else sb.done = !sb.done; save(); break; }
