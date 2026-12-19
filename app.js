@@ -193,7 +193,7 @@
         return `<span class="span-bar c-${catKey(e.cat)} ${st ? 'st' : ''} ${en ? 'en' : ''}">${st ? esc(e.title) : ''}</span>`;
       }).join('');
       const hol = HOLIDAYS[d];
-      cells += `<button class="cell ${col === 0 || hol ? 'sun' : col === 6 ? 'sat' : ''} ${d === t ? 'today' : ''}" data-act="cal-day" data-date="${d}" aria-pressed="${d === ui.calDay}" aria-label="${esc(label(d))}${hol ? ', ' + hol : ''}"><span class="num">${n}</span>${hol ? `<span class="hol">${hol === '대체공휴일' ? '대체' : esc(hol)}</span>` : ''}<span class="spans">${bars}</span><span class="dots">${dots}</span></button>`;
+      cells += `<button class="cell ${col === 0 || hol ? 'sun' : col === 6 ? 'sat' : ''} ${d === t ? 'today' : ''}" data-act="cal-day" data-date="${d}" aria-pressed="${d === ui.calDay}" aria-label="${esc(label(d))}${hol ? ', ' + hol : ''}"><span class="num">${n}</span><span class="spans">${bars}</span>${hol ? `<span class="hol">${hol === '대체공휴일' ? '대체' : esc(hol)}</span>` : ''}<span class="dots">${dots}</span></button>`;
     }
     const list = eventsOn(ui.calDay).filter(pass);
     return `
@@ -214,7 +214,7 @@
       <section class="section">
         <h2>${esc(label(ui.calDay))}${rel(ui.calDay) ? ' · ' + rel(ui.calDay) : ''}</h2>
         ${HOLIDAYS[ui.calDay] ? `<p class="hol-line">${esc(HOLIDAYS[ui.calDay])}</p>` : ''}
-        ${list.length ? list.map((e) => `<button class="mini" data-act="event-edit" data-id="${e.id}"><span class="dot c-${catKey(e.cat)}"></span><span class="t">${esc(e.start ? e.start + (e.end ? ' – ' + e.end : '') : '종일')}</span><span class="n">${esc(e.title)}</span><span class="chip c-${catKey(e.cat)}">${esc(e.cat)}</span></button>`).join('') : '<p class="empty">이날은 일정이 없어요.</p>'}
+        ${list.length ? list.map((e) => `<button class="mini" data-act="event-edit" data-id="${e.id}"><span class="dot c-${catKey(e.cat)}"></span><span class="t">${esc(isMulti(e) ? spanText(e) : e.start ? e.start + (e.end ? ' – ' + e.end : '') : '종일')}</span><span class="n">${esc(e.title)}</span><span class="chip c-${catKey(e.cat)}">${esc(e.cat)}</span></button>`).join('') : '<p class="empty">이날은 일정이 없어요.</p>'}
       </section>`;
   }
 
