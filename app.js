@@ -581,7 +581,7 @@
     return `<div class="card settings">
         <div class="row"><h2>알림</h2><span class="muted">${prefs.notify && perm === 'granted' ? '켜짐' : '꺼짐'}</span></div>
         ${body}
-        <p class="muted small-note">lune이 열려 있을 때만 울려요. 앱을 닫아도 오게 하려면 따로 서버가 필요해요.</p>
+        <p class="muted small-note">lune이 열려 있을 때만 알림이 와요.</p>
       </div>`;
   }
   const FIRED = 'lune:fired';
