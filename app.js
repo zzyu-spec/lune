@@ -412,9 +412,6 @@
     const acct = c.state === 'signedIn' ? `
         <div class="row"><h2>계정</h2><span class="muted">${esc(c.sync || '')}</span></div>
         <p class="muted" style="margin:0">${esc(c.email)}</p>
-        <button class="btn primary" data-act="import-haru">하루결 기록 가져오기</button>
-        <button class="btn ghost" data-act="import-photos">하루결 일기 사진 가져오기</button>
-        <input type="file" accept="application/json,.json" id="haru-photo-file" hidden>
         <button class="btn ghost" data-act="logout">로그아웃</button>` : `
         <div class="row"><h2>계정</h2></div>
         <p class="muted" style="margin:0">로그인하지 않아서 이 기기에만 저장돼요.</p>
@@ -633,18 +630,8 @@
       case 'export': exportData(); return;
       case 'photo-del': { const d = ui.diaryDay; if (!confirm('이 사진을 뺄까요?')) return; phGet(d).then((list) => { list.splice(Number(el.dataset.i), 1); return phPut(d, list); }).then(() => render()); return; }
       case 'photo-big': el.classList.toggle('big'); return;
-      case 'import-photos': importHaruPhotos(true).then((n) => { alert(n.days ? '하루결 일기 사진 ' + n.photos + '장(' + n.days + '일치)을 가져왔어요.\n사진은 이 기기에만 저장돼요.' : '이 기기에서 하루결 사진을 찾지 못했어요.\n하루결 설정에서 내보낸 백업 파일(JSON)을 골라 주세요.'); if (!n.days) document.getElementById('haru-photo-file').click(); render(); }).catch((e) => alert(e.message || '사진을 가져오지 못했어요.')); return;
-      case 'cat-edit': catSheet(Number(el.dataset.i), el.dataset.kind); return;
-      case 'cat-new': catSheet(null, el.dataset.kind); return;
-      case 'skip-login': localStorage.setItem('lune:local', '1'); location.hash = '#today'; break;
       case 'go-login': localStorage.removeItem('lune:local'); location.hash = '#login'; break;
       case 'logout': if (!confirm('로그아웃할까요? 이 기기의 기록은 남아요.')) return; localStorage.removeItem('lune:local'); cloud().signOut(); return;
-      case 'import-haru': {
-        el.disabled = true; el.textContent = '가져오는 중…';
-        cloud().importHaru().then((n) => importHaruPhotos().catch(() => ({ photos: 0, days: 0 })).then((ph) => { n.ph = ph; return n; })).then((n) => { alert('하루결에서 가져왔어요.\n\n일정 카테고리 ' + n.cats + '개, 할 일 카테고리 ' + n.tcats + '개\n일정: 하루결 ' + n.src.events + '개 → lune ' + n.totalEvents + '개 (반복 일정은 날짜마다 하나씩)\n할 일: 하루결 ' + n.src.todos + '개' + (n.src.repeatTodos ? ' + 반복 ' + n.src.repeatTodos + '개' : '') + ' → lune ' + n.totalTodos + '개 (반복 할 일은 2주 전~두 달 뒤 날짜마다)\n루틴: ' + n.src.routines + '개\n일기: ' + n.diary + '개' + (n.ph && n.ph.photos ? '\n일기 사진: ' + n.ph.photos + '장 (이 기기에만 저장)' : '') + (n.replacedTodos ? '\n\n전에 가져온 일정 ' + n.replacedEvents + '개, 할 일 ' + n.replacedTodos + '개는 새 내용으로 바꿨어요.' : '')); render(); })
-          .catch((e) => { alert(e.message || '가져오지 못했어요.'); render(); });
-        return;
-      }
       default: return;
     }
     render();
@@ -738,70 +725,6 @@
     if (bad) alert('사진 ' + bad + '장은 열 수 없어서 빼고 넣었어요.');
     render();
   }
-  const isImg = (v) => typeof v === 'string' && v.startsWith('data:image/') && !v.startsWith('data:image/svg');
-  function journalPhotos(journals, resolve) {
-    // 하루결 일기 사진과 식사 사진을 날짜별로 모아요 (대표 사진을 맨 앞에)
-    const out = {};
-    for (const [d, j] of Object.entries(journals || {})) {
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || !j) continue;
-      let list = Array.isArray(j.photos) ? j.photos.slice() : [];
-      const ci = Number.isInteger(j.coverPhotoIndex) ? j.coverPhotoIndex : 0;
-      if (ci > 0 && ci < list.length) list = [list[ci]].concat(list.filter((_, i) => i !== ci));
-      for (const m of Object.values(j.meals || {})) if (m && Array.isArray(m.photos)) list = list.concat(m.photos);
-      if (list.length) out[d] = list;
-    }
-    return out;
-  }
-  async function savePhotoDays(days) {
-    let n = 0, dn = 0;
-    for (const [d, list] of Object.entries(days)) {
-      const ok = list.filter(isImg); if (!ok.length) continue;
-      const have = await phGet(d); const fresh = ok.filter((x) => !have.includes(x));
-      if (!fresh.length) continue;
-      await phPut(d, have.concat(fresh)); n += fresh.length; dn++;
-    }
-    return { photos: n, days: dn };
-  }
-  async function haruPhotoStore() {
-    // 하루결이 같은 기기에 따로 넣어 둔 사진 원본 (있을 때만 읽어요, 새로 만들지 않아요)
-    if (indexedDB.databases) { const all = await indexedDB.databases(); if (!all.some((x) => x.name === 'harugyeol-photos')) return null; }
-    return new Promise((res) => {
-      const r = indexedDB.open('harugyeol-photos');
-      r.onupgradeneeded = () => { r.transaction.abort(); };
-      r.onsuccess = () => { const x = r.result; if (!x.objectStoreNames.contains('photos')) { x.close(); res(null); } else res(x); };
-      r.onerror = () => res(null);
-    });
-  }
-  async function importHaruPhotos() {
-    let st = null; try { st = JSON.parse(localStorage.getItem('harugyeol-v1') || 'null'); } catch (e) { st = null; }
-    if (!st || !st.journals) return { photos: 0, days: 0 };
-    const days = journalPhotos(st.journals);
-    const refs = Object.values(days).flat().filter((v) => typeof v === 'string' && v.includes('#harugyeol-photo-'));
-    if (refs.length) {
-      const x = await haruPhotoStore();
-      if (x) {
-        const owner = localStorage.getItem('harugyeol-cloud-owner');
-        const get = (id) => new Promise((res) => { const q = x.transaction('photos').objectStore('photos').get(id); q.onsuccess = () => res(q.result); q.onerror = () => res(null); });
-        for (const [d, list] of Object.entries(days)) {
-          const outList = [];
-          for (const v of list) {
-            const m = typeof v === 'string' && v.match(/#harugyeol-photo-([0-9a-f]{64})$/);
-            if (!m) { outList.push(v); continue; }
-            const row = await get(m[1]);
-            if (row && row.owner === owner && isImg(row.data)) outList.push(row.data);
-          }
-          days[d] = outList;
-        }
-        x.close();
-      }
-    }
-    return savePhotoDays(days);
-  }
-  function photosFromBackup(data) {
-    const find = (o, depth) => { if (!o || typeof o !== 'object' || depth > 3) return null; if (o.journals && typeof o.journals === 'object') return o.journals; for (const v of Object.values(o)) { const r = find(v, depth + 1); if (r) return r; } return null; };
-    return savePhotoDays(journalPhotos(find(data, 0)));
-  }
-
   // 백업
   function exportData() {
     const blob = new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' });
@@ -812,10 +735,6 @@
     const j = ev.target.dataset && ev.target.dataset.jump;
     if (j && /^\d{4}-\d{2}-\d{2}$/.test(ev.target.value)) { if (j === 'diaryDay') saveDiary(); ui[j] = ev.target.value; if (j === 'picked') ui.weekOf = ev.target.value; render(); return; }
     if (ev.target.id === 'photo-pick' && ev.target.files.length) { addPhotos(ui.diaryDay, [...ev.target.files]); return; }
-    if (ev.target.id === 'haru-photo-file' && ev.target.files[0]) {
-      ev.target.files[0].text().then((txt) => photosFromBackup(JSON.parse(txt))).then((n) => { alert(n.days ? '백업 파일에서 사진 ' + n.photos + '장(' + n.days + '일치)을 가져왔어요.\n사진은 이 기기에만 저장돼요.' : '이 파일에는 일기 사진이 없어요.'); render(); }).catch(() => alert('이 파일은 읽을 수 없어요.'));
-      return;
-    }
     if (ev.target.id !== 'import' || !ev.target.files[0]) return;
     ev.target.files[0].text().then((txt) => {
       const d = JSON.parse(txt);
@@ -874,132 +793,6 @@
     migrateBag(out);
     return out;
   }
-  const HARU_MOOD = { 행복함: '최고', 즐거움: '최고', 설렘: '최고', 뿌듯함: '최고', 평온함: '좋음', 피곤함: '지침', 졸림: '지침', 우울함: '우울', 슬픔: '우울', 불안함: '우울', 스트레스: '우울', 화남: '우울' };
-  function haruRepeats(o, date) {
-    const rule = ['daily', 'weekly', 'weekdays', 'monthly', 'yearly', 'custom'].includes(o.repeat) ? o.repeat : '';
-    if (!rule || !o.date || date < o.date || (o.repeatUntil && date > o.repeatUntil)) return false;
-    const n = diffDays(o.date, date), wd = parse(date).getDay();
-    const days = Array.isArray(o.repeatDays) && o.repeatDays.length ? o.repeatDays : [parse(o.date).getDay()];
-    if (rule === 'daily') return true;
-    if (rule === 'weekly') return n % 7 === 0;
-    if (rule === 'weekdays') return days.includes(wd);
-    if (rule === 'monthly') return date.slice(8) === o.date.slice(8);
-    if (rule === 'yearly') return date.slice(5) === o.date.slice(5);
-    const iv = Math.max(1, Math.floor(Number(o.repeatInterval) || 1));
-    const months = (Number(date.slice(0, 4)) - Number(o.date.slice(0, 4))) * 12 + Number(date.slice(5, 7)) - Number(o.date.slice(5, 7));
-    if (o.repeatUnit === 'week') return days.includes(wd) && Math.floor(diffDays(weekStart(o.date), weekStart(date)) / 7) % iv === 0;
-    if (o.repeatUnit === 'month') return months % iv === 0 && date.slice(8) === o.date.slice(8);
-    if (o.repeatUnit === 'year') return (Number(date.slice(0, 4)) - Number(o.date.slice(0, 4))) % iv === 0 && date.slice(5) === o.date.slice(5);
-    return n % iv === 0;
-  }
-  function importHaru(s) {
-    // 카테고리부터 이름·색 그대로 옮겨요
-    // 일정 카테고리와 할 일 카테고리는 하루결처럼 따로 옮겨요
-    const isHex = (c) => /^#[0-9a-fA-F]{6}$/.test(c || '');
-    const mk = (list) => {
-      const m = new Map(list.map((c) => [c.name, Object.assign({}, c)]));
-      return { m, add: (name, color) => { name = String(name || '').trim(); if (!name) return ''; if (!m.has(name)) m.set(name, { name, color: okColor(color) }); else if (isHex(color)) m.get(name).color = color; return name; } };
-    };
-    const E = mk(cats()), T = mk(Array.isArray(db.todoCats) && db.todoCats.length ? db.todoCats : []);
-    const evCats = Array.isArray(s.eventCategories) ? s.eventCategories : [];
-    evCats.forEach((c) => c && E.add(c.name, c.color));
-    const PAL = ['#527d91', '#9775a1', '#a57b38', '#578371', '#aa6b73'];
-    const sc = s.sectionColors && typeof s.sectionColors === 'object' ? s.sectionColors : {};
-    const secs = (Array.isArray(s.sections) ? s.sections : []).map((n) => (typeof n === 'string' ? n : n && n.name)).filter(Boolean);
-    const todoDefault = String(s.todoDefaultSectionName || '').trim() || '기본';
-    const secColor = (name) => (isHex(sc[name]) ? sc[name] : name === todoDefault && isHex(s.todoDefaultSectionColor) ? s.todoDefaultSectionColor : PAL[Math.max(0, secs.indexOf(name)) % 5]);
-    secs.forEach((n) => T.add(n, secColor(n)));
-    const evDefault = (evCats.find((c) => c && (c.name === '카테고리 미정' || c.name === '기본')) || evCats[0] || { name: '기본' }).name;
-    const catName = (n, fallback) => E.add(String(n || '').trim() || fallback || '기본') || '기본';
-    const tcatName = (n) => { const name = String(n || '').trim() || todoDefault; return T.add(name, secColor(name)); };
-    const ev = [], todos = [], routines = [], log = {}, diary = {};
-    const src = { events: 0, todos: 0, routines: 0 };
-    const until = addDays(today(), 365);
-    const evs = Array.isArray(s.events) ? s.events : [];
-    const overrides = new Set(evs.filter((e) => e.repeatParent && e.repeatDate).map((e) => e.repeatParent + '|' + e.repeatDate));
-    for (const e of evs) {
-      if (!e || !e.date || !e.title || e.deleted) continue;
-      if (!e.repeatParent) src.events++;
-      const base = { title: String(e.title), start: e.allDay ? '' : (e.start || ''), end: e.allDay ? '' : (e.end || ''), place: e.location || '', cat: catName(e.category, evDefault), from: 'haru' };
-      if (['daily', 'weekly', 'weekdays', 'monthly', 'yearly', 'custom'].includes(e.repeat) && !e.repeatParent) {
-        const skip = new Set(Array.isArray(e.repeatSkip) ? e.repeatSkip : []);
-        const stop = e.repeatUntil && e.repeatUntil < until ? e.repeatUntil : until;
-        for (let d = e.date, i = 0; d <= stop && i < 800; d = addDays(d, 1), i++) {
-          if (haruRepeats(e, d) && !skip.has(d) && !overrides.has(e.id + '|' + d)) ev.push(Object.assign({ id: 'h-' + e.id + '-' + d, date: d }, base));
-        }
-      } else ev.push(Object.assign({ id: 'h-' + e.id, date: e.date, endDate: e.endDate && e.endDate > e.date ? e.endDate : '' }, base));
-    }
-    const tlist = Array.isArray(s.todos) ? s.todos : [];
-    const tids = new Set(tlist.map((t) => t && t.id));
-    const tomorrow = addDays(today(), 1);
-    const pushTodo = (t, date, due, id) => {
-      const h = Number(String(t.time || '').slice(0, 2));
-      const slot = t.time ? (h < 12 ? '오전' : h < 14 ? '점심' : h < 18 ? '오후' : '밤') : '오전';
-      const key = due || date;
-      const urgent = !!key && key <= tomorrow;
-      const quad = t.important ? (urgent ? 0 : 1) : (urgent ? 2 : 3);
-      todos.push({ id: 'h-' + id, title: String(t.title), date: date || '', due: due || '', time: t.time || '', done: t.status === 'done' || t.status === 'cancelled', quad, slot, cat: tcatName(t.section), from: 'haru', rep: String(id).includes('::') });
-    };
-    for (const t of tlist) {
-      if (!t || !t.title || t.status === 'moved' || t.repeatSkip) continue;
-      const isMaster = ['daily', 'weekly', 'weekdays', 'monthly', 'yearly', 'custom'].includes(t.repeat) && !t.repeatParent;
-      if (!isMaster) { src.todos++; pushTodo(t, t.date, t.due, t.id); continue; }
-      // 반복 할 일은 2주 전부터 두 달 뒤까지 날짜마다 하나씩 만들어요
-      src.repeatTodos = (src.repeatTodos || 0) + 1;
-      const skip = new Set(Array.isArray(t.repeatSkip) ? t.repeatSkip : []);
-      let from = addDays(today(), -14); if (t.date > from) from = t.date;
-      const stop = t.repeatUntil && t.repeatUntil < addDays(today(), 60) ? t.repeatUntil : addDays(today(), 60);
-      for (let d = from, i = 0; d <= stop && i < 400; d = addDays(d, 1), i++) {
-        if (!haruRepeats(t, d) || skip.has(d) || tids.has(t.id + '::' + d)) continue;
-        const shift = diffDays(t.date, d);
-        pushTodo(Object.assign({}, t, { status: d === t.date ? t.status : 'open' }), d, t.due ? addDays(t.due, shift) : '', t.id + '::' + d);
-      }
-    }
-    const logs = s.routineLogs || {};
-    for (const r of Array.isArray(s.routines) ? s.routines : []) {
-      if (!r || !r.title) continue;
-      src.routines++;
-      const id = 'h-' + r.id;
-      const days = Array.isArray(r.days) ? r.days.map(Number) : [];
-      routines.push({ id, name: String(r.title), when: r.note ? String(r.note).slice(0, 30) : '', cat: '기본', start: r.startDate || '', freq: days.length && days.length < 7 ? { type: 'days', days, n: 2 } : { type: 'daily', days: [], n: 2 }, from: 'haru' });
-      for (const [k, v] of Object.entries(logs)) {
-        if (k.startsWith(r.id + '_') && v && v.done === true) { const d = k.slice(r.id.length + 1); (log[d] = log[d] || {})[id] = true; }
-      }
-      (r.logs || []).forEach((d) => { (log[d] = log[d] || {})[id] = true; });
-    }
-    for (const [d, j] of Object.entries(s.journals || {})) {
-      if (!j || !/^\d{4}-\d{2}-\d{2}$/.test(d)) continue;
-      const body = typeof j.text === 'string' ? j.text : '';
-      const title = typeof j.headline === 'string' ? j.headline : '';
-      if (!body && !title && !j.overallMood) continue;
-      if (db.diary[d] && (db.diary[d].body || db.diary[d].title)) continue; // lune에 이미 쓴 일기는 그대로 둬요
-      diary[d] = { title, body, mood: HARU_MOOD[j.overallMood] || '' };
-    }
-    db.categories = [...E.m.values()];
-    // 하루결 할 일 카테고리 순서대로, 쓰이는 것만
-    const usedT = new Set(todos.map((x) => x.cat).concat(db.todos.filter((x) => x.from !== 'haru').map((x) => x.cat)));
-    const order = [...new Set(secs.concat([...T.m.keys()]))];
-    db.todoCats = order.filter((n) => T.m.has(n) && (usedT.has(n) || secs.includes(n))).map((n) => T.m.get(n));
-    if (!db.todoCats.length) db.todoCats = DEFAULT_TCATS.map((c) => Object.assign({}, c));
-    // 할 일에만 쓰이던 이름이 일정 카테고리에 남아 있으면 지워요
-    const evUsed = new Set(ev.map((x) => x.cat).concat(db.events.filter((x) => x.from !== 'haru').map((x) => x.cat), db.routines.map((x) => x.cat), evCats.map((c) => c && c.name)));
-    db.categories = db.categories.filter((c) => evUsed.has(c.name) || DEFAULT_CATS.some((d) => d.name === c.name));
-    db.catRev = Date.now(); db.catFix = 1;
-    // 다시 가져오면 하루결에서 온 일정·할 일은 새 내용으로 바꿔요 (lune에서 끝낸 표시는 그대로)
-    const replaceHaru = (arr, add) => {
-      const old = new Map(arr.filter((x) => x.from === 'haru').map((x) => [x.id, x]));
-      const mine = arr.filter((x) => x.from !== 'haru');
-      const fresh = add.filter((x) => !db.deleted[x.id]).map((x) => { const o = old.get(x.id); return o && o.done && 'done' in x ? Object.assign(x, { done: true }) : x; });
-      return mine.concat(fresh);
-    };
-    const keep = (arr, add) => { const ids = new Set(arr.map((x) => x.id)); return arr.concat(add.filter((x) => !ids.has(x.id) && !db.deleted[x.id])); };
-    const before = { e: db.events.filter((x) => x.from === 'haru').length, t: db.todos.filter((x) => x.from === 'haru').length, r: db.routines.length };
-    db.events = replaceHaru(db.events, ev); db.todos = replaceHaru(db.todos, todos); db.routines = keep(db.routines, routines);
-    for (const [d, v] of Object.entries(log)) db.routineLog[d] = Object.assign({}, v, db.routineLog[d] || {});
-    Object.assign(db.diary, diary);
-    save();
-    return { replacedEvents: before.e, replacedTodos: before.t, events: ev.length, todos: todos.length, routines: db.routines.length - before.r, diary: Object.keys(diary).length, cats: db.categories.length, tcats: db.todoCats.length, src, expanded: ev.length, totalTodos: todos.length, totalEvents: ev.length };
-  }
   // 하루결의 일정 카테고리·할 일 카테고리 목록을 보고, 지금 기록의 카테고리를 제자리로 나눠요
   function fixCats(s) {
     const isHex = (c) => /^#[0-9a-fA-F]{6}$/.test(c || '');
@@ -1034,8 +827,7 @@
     fixCats,
     get: () => JSON.parse(JSON.stringify(db)),
     replace: (data, notify) => { db = Object.assign(blank(), data); migrateBag(db); if (!(Array.isArray(data.todoCats) && data.todoCats.length)) { delete db.todoCats; splitCats(db); } save(notify !== false && notify); const typing = document.activeElement && document.activeElement.closest && document.activeElement.closest('#diary-form'); if (!sheet.open && !typing) render(); },
-    merge: mergeData,
-    importHaru
+    merge: mergeData
   };
   window.addEventListener('lune-cloud', () => { if (!sheet.open) render(); });
 

@@ -18,7 +18,7 @@ const fdb = sdk.initializeFirestore(fbApp, {});
 
 const cloud = {
   state: 'loading', email: '', sync: '', error: '',
-  signIn, signOut: doSignOut, importHaru, syncNow: () => push()
+  signIn, signOut: doSignOut, syncNow: () => push()
 };
 window.luneCloud = cloud;
 const emit = () => window.dispatchEvent(new CustomEvent('lune-cloud'));
@@ -125,7 +125,7 @@ window.addEventListener('lune-saved', () => {
   clearTimeout(pushTimer); pushTimer = setTimeout(push, 1200);
 });
 
-// 하루결 기록 가져오기 (읽기만 해요)
+// 하루결 키 이름 풀기 (카테고리 나누기에서 읽기만 해요)
 function decodeKeys(v) {
   if (v === null || typeof v !== 'object') return v;
   if (Array.isArray(v)) return v.map(decodeKeys);
@@ -139,15 +139,6 @@ function decodeKeys(v) {
     out[key] = decodeKeys(x);
   }
   return out;
-}
-async function importHaru() {
-  if (!auth.currentUser) throw new Error('로그인이 필요해요.');
-  const snap = await sdk.getDocFromServer(sdk.doc(fdb, 'users', auth.currentUser.uid, 'planner', 'current'));
-  if (!snap.exists()) throw new Error('하루결 서버 기록이 없어요.');
-  const d = decodeKeys(snap.data());
-  const s = d.snapshot || {};
-  delete s[HARU_PREFIX + 'version'];
-  return app().importHaru(s);
 }
 
 auth.onAuthStateChanged((user) => {
