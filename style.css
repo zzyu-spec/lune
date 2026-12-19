@@ -287,16 +287,5 @@ h2 { margin: 0; font-size: 16px; font-weight: 700; }
 .span-bar.en { border-top-right-radius: 5px; border-bottom-right-radius: 5px; margin-right: 2px; }
 .cell .spans:not(:has(.span-bar:not(.empty))) { display: none; }
 
-/* 글꼴: 전부 느좋체 (본문 R, 굵은 글씨 B) — 2026-12-19 혜준 님 선택 "느좋체 다듬음" */
-@font-face { font-family: 'NeujohAll'; src: url(fonts/NeujohR.ttf) format('truetype'); font-weight: 100 500; font-display: swap; }
-@font-face { font-family: 'NeujohAll'; src: url(fonts/NeujohB.ttf) format('truetype'); font-weight: 600 900; font-display: swap; }
-body, button, input, textarea, select { font-family: 'NeujohAll', -apple-system, 'Apple SD Gothic Neo', sans-serif; }
-/* 느좋체 다듬음: 자간 조금 넓게, 작은 글씨 1px 크게, 살짝 두껍게, 줄 간격 여유 */
-body { letter-spacing: 0.02em; line-height: 1.55; }
-body, button, input, textarea { -webkit-text-stroke: 0.25px currentColor; }
-.head h1, .q-title, .sheet-head h2, h2 { -webkit-text-stroke: 0; letter-spacing: 0; }
-.todo-meta, .day small, .q-left, .quad .q-sub, .week-range, .cell .hol, .span-bar { font-size: 13px; }
-.muted, .mini .t, .head p, .head-date, .field > span, .chip, .tabbar a, .axis { font-size: 14px; }
-.todo-row .txt, .mini .n { font-size: 15px; }
-.cell .hol, .span-bar { font-size: 10px; }
 .pc { position: relative; }
+.head h1 .pc, .q-title .pc, .sheet-head h2 .pc, .ring b .pc, .past .d b .pc, .diary-card input .pc { top: var(--lift, 0); }

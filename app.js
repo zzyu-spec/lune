@@ -428,7 +428,7 @@
 
   // ---------- 그리기 ----------
   const VIEWS = { today: viewToday, calendar: viewCalendar, todo: viewTodo, routine: viewRoutine, diary: viewDiary, settings: viewSettings, login: viewLogin };
-  // 느좋체는 : · – ~ / 가 숫자보다 낮게 앉아서, 글자 높이 가운데로 살짝 올려요
+  // 느좋체는 : · – ~ / 가 숫자보다 낮게 앉아서, 느좋체로 쓴 곳에서만 글자 높이 가운데로 살짝 올려요 (페이퍼로지는 원래 가운데예요)
   const PUNCT = { ':': '-0.1em', '·': '-0.045em', '–': '-0.05em', '-': '-0.05em', '~': '-0.07em', '/': '-0.035em' };
   function liftPunct(root) {
     if (!root || !document.createTreeWalker) return;
@@ -438,7 +438,7 @@
       const frag = document.createDocumentFragment();
       n.nodeValue.split(/([:·–~\/-])/).forEach((part) => {
         if (!part) return;
-        if (PUNCT[part]) { const sp = document.createElement('span'); sp.className = 'pc'; sp.style.top = PUNCT[part]; sp.textContent = part; frag.appendChild(sp); } else frag.appendChild(document.createTextNode(part));
+        if (PUNCT[part]) { const sp = document.createElement('span'); sp.className = 'pc'; sp.style.setProperty('--lift', PUNCT[part]); sp.textContent = part; frag.appendChild(sp); } else frag.appendChild(document.createTextNode(part));
       });
       n.replaceWith(frag);
     }
