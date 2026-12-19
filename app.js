@@ -133,7 +133,7 @@
       </div>
       ${days.includes(sel) ? '' : `<p class="week-range">${esc(shortDate(ws))} – ${esc(shortDate(addDays(ws, 6)))}</p>`}
       <section class="card section">
-        <div class="row"><h2>가방 속</h2><span class="muted">${packed} / ${db.bag.length} 챙김</span></div>
+        <div class="row"><h2>가방 속</h2><span class="muted">${packed}/${db.bag.length} 챙김</span></div>
         <div class="bag">
           ${db.bag.map((b) => `<button class="bag-item" data-act="bag" data-id="${b.id}" aria-pressed="${!!bagDone[b.id]}">${bagDone[b.id] ? CHECK : ''}${esc(b.name)}</button>`).join('')}
           <button class="bag-item bag-add" data-act="bag-new">+ 챙길 것</button>
