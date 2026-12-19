@@ -20,8 +20,8 @@
 @media (prefers-color-scheme: dark) {
   :root {
     --bg: #101016; --surface: #1B1B24; --ink: #F1F0F6; --muted: #A4A3B5; --line: #2A2A36; --soft: #24242F;
-    --accent: #E3A1BA; --on-accent: #2A0F1C; --accent-text: #E9AFC5; --accent-tint: #3A2430;
-    --strong: #F1F0F6; --on-strong: #101016; --nav-bg: rgba(22,22,30,0.94); --shadow: none;
+    --accent: #7E3360; --on-accent: #FFFFFF; --accent-text: #D9C3DD; --accent-tint: #33223A;
+    --strong: #7E3360; --on-strong: #FFFFFF; --nav-bg: rgba(22,22,30,0.94); --shadow: none;
     --sun: #F09AAE; --sat: #9DB8F0;
     --lecture-bg: #1F2B45; --lecture-fg: #A9C0F2; --lecture-dot: #6F92DA;
     --job-bg: #183329; --job-fg: #8FD8BA; --job-dot: #4FB58C;
