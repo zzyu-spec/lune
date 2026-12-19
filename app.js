@@ -25,10 +25,14 @@
     { title: 'Delete', color: '#B0335E' }
   ];
   const SLOTS = [
-    { name: '아침', range: '오전 6시 – 12시', icon: 'M4 18h16M7 18a5 5 0 0 1 10 0M12 7v3M5.6 10.6l1.8 1.8M18.4 10.6l-1.8 1.8' },
-    { name: '점심', range: '오후 12시 – 6시', icon: 'M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4' },
-    { name: '저녁', range: '오후 6시 – 자정', icon: 'M19 14.5A7 7 0 1 1 9.5 5a5.5 5.5 0 0 0 9.5 9.5z' }
+    { name: '오전', range: '오전 6시 – 12시', icon: 'M4 18h16M7 18a5 5 0 0 1 10 0M12 7v3M5.6 10.6l1.8 1.8M18.4 10.6l-1.8 1.8' },
+    { name: '점심', range: '오후 12시 – 2시', icon: 'M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4' },
+    { name: '오후', range: '오후 2시 – 6시', icon: 'M4 18h16M6 14a6 6 0 0 1 12 0M12 4v2M4.9 7.9l1.4 1.4M19.1 7.9l-1.4 1.4M8 21h8' },
+    { name: '밤', range: '오후 6시 – 자정', icon: 'M19 14.5A7 7 0 1 1 9.5 5a5.5 5.5 0 0 0 9.5 9.5z' }
   ];
+  // 예전 시간대 이름(아침·저녁)은 새 이름으로 읽어요
+  const OLD_SLOT = { 아침: '오전', 저녁: '밤' };
+  const slotOf = (x) => { const v = OLD_SLOT[x.slot] || x.slot; return SLOTS.some((s) => s.name === v) ? v : '오전'; };
   const MOODS = [['최고', '#F2C14E'], ['좋음', '#7CC6A4'], ['보통', '#C9C2B8'], ['지침', '#9DB7D5'], ['우울', '#A9A0C8']];
   // 대한민국 공휴일 (우주항공청 월력요항·한국천문연구원 자료, 2026-12-19 확인)
   const HOLIDAYS = {
@@ -209,7 +213,7 @@
     const quad = (qi) => {
       const q = QUADS[qi]; const its = items.filter((x) => (x.quad || 0) === qi);
       return `<div class="quad c-q${qi}">
-        <div class="row" style="align-items:flex-start"><div class="q-title">${q.title}</div><span class="q-left">${leftText(its)}</span></div>
+        <div class="row" style="align-items:flex-start"><div class="q-title">${q.title.replace(/i/g, '<span class="fat-i">i</span>')}</div><span class="q-left">${leftText(its)}</span></div>
         <div>${its.map((x) => todoRow(x, d)).join('')}</div>
         <button class="q-add" data-act="todo-new" data-quad="${qi}">+ 추가</button>
       </div>`;
@@ -223,7 +227,7 @@
       </div>`;
     else if (ui.todoView === '시간대') body = `
       <div class="section">${SLOTS.map((s) => {
-        const its = items.filter((x) => (x.slot || '아침') === s.name);
+        const its = items.filter((x) => slotOf(x) === s.name);
         return `<div class="card slot">
           <div class="slot-head"><span class="slot-ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${s.icon}"/></svg></span>
           <div><b style="font-size:15px">${s.name}</b><div class="muted" style="font-size:12px">${s.range}</div></div><span class="muted" style="margin-left:auto">${leftText(its)}</span></div>
@@ -447,16 +451,16 @@
       isNew ? null : () => { tomb(e.id); db.events = db.events.filter((x) => x.id !== e.id); });
   }
   function todoSheet(x, quad) {
-    const isNew = !x; x = x || { title: '', cat: tcats()[0].name, quad: quad || 0, slot: '아침', date: ui.todoDay, due: '' };
+    const isNew = !x; x = x || { title: '', cat: tcats()[0].name, quad: quad || 0, slot: '오전', date: ui.todoDay, due: '' };
     openSheet(isNew ? '할 일 추가' : '할 일 고치기', `
       <label class="field"><span>할 일</span><input name="title" value="${esc(x.title)}" required autocomplete="off"></label>
       <div class="field-row"><label class="field"><span>할 날</span><input type="date" name="date" value="${esc(x.date || '')}"></label><label class="field"><span>마감</span><input type="date" name="due" value="${esc(x.due || '')}"></label></div>
       <div class="field"><span>어디에 둘까요?</span><div class="opt-grid">${QUADS.map((q, i) => `<label><input type="radio" name="quad" value="${i}" ${i === (x.quad || 0) ? 'checked' : ''}><span>${q.title}</span></label>`).join('')}</div></div>
-      <div class="field"><span>언제 할까요?</span><div class="opt-grid">${SLOTS.map((s) => `<label><input type="radio" name="slot" value="${s.name}" ${s.name === (x.slot || '아침') ? 'checked' : ''}><span>${s.name}</span></label>`).join('')}</div></div>
+      <div class="field"><span>언제 할까요?</span><div class="opt-grid">${SLOTS.map((s) => `<label><input type="radio" name="slot" value="${s.name}" ${s.name === slotOf(x) ? 'checked' : ''}><span>${s.name}</span></label>`).join('')}</div></div>
       <div class="field"><span>카테고리</span>${catOptions(x.cat, 't')}</div>`,
       (f) => {
         if (!f.title.trim()) return false;
-        const v = { title: f.title.trim(), date: f.date || '', due: f.due || '', quad: Number(f.quad || 0), slot: f.slot || '아침', cat: f.cat || tcats()[0].name };
+        const v = { title: f.title.trim(), date: f.date || '', due: f.due || '', quad: Number(f.quad || 0), slot: f.slot || '오전', cat: f.cat || tcats()[0].name };
         if (isNew) db.todos.push(Object.assign({ id: uid(), done: false }, v)); else Object.assign(x, v);
         if (v.date) ui.todoDay = v.date;
       },
@@ -815,7 +819,7 @@
     const tomorrow = addDays(today(), 1);
     const pushTodo = (t, date, due, id) => {
       const h = Number(String(t.time || '').slice(0, 2));
-      const slot = t.time ? (h < 12 ? '아침' : h < 18 ? '점심' : '저녁') : '아침';
+      const slot = t.time ? (h < 12 ? '오전' : h < 14 ? '점심' : h < 18 ? '오후' : '밤') : '오전';
       const key = due || date;
       const urgent = !!key && key <= tomorrow;
       const quad = t.important ? (urgent ? 0 : 1) : (urgent ? 2 : 3);
