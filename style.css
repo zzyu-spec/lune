@@ -46,7 +46,7 @@ a { color: inherit; }
 
 #app {
   max-width: 480px; margin: 0 auto;
-  padding: calc(env(safe-area-inset-top) + 28px) 24px calc(env(safe-area-inset-bottom) + 120px);
+  padding: calc(env(safe-area-inset-top) + 28px) 24px calc(env(safe-area-inset-bottom) + 180px);
   display: flex; flex-direction: column; gap: 22px;
 }
 .head { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; }
@@ -142,7 +142,7 @@ h2 { margin: 0; font-size: 16px; font-weight: 700; }
 .axis { font-size: 12px; font-weight: 700; color: var(--muted); text-align: center; }
 .axis.v { writing-mode: vertical-rl; text-orientation: upright; letter-spacing: 1px; align-self: center; justify-self: center; }
 .quad { background: var(--cbg); color: var(--ink); border-radius: 20px; padding: 12px; min-height: 210px; display: flex; flex-direction: column; gap: 6px; }
-.quad .q-title { font-family: 'Neujoh', 'Paperlogy', sans-serif; font-size: 24px; font-weight: 700; line-height: 1.1; color: var(--cfg); }
+.quad .q-title { font-family: 'Paperlogy', sans-serif; font-size: 22px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.1; color: var(--cfg); }
 .quad .q-sub, .quad .q-left { font-size: 12px; color: var(--cfg); }
 .quad .q-add { margin-top: auto; align-self: flex-start; border: none; background: transparent; color: var(--cfg); font-size: 13px; padding: 6px 0; }
 .slot .slot-head { display: flex; gap: 10px; align-items: center; margin-bottom: 4px; }
@@ -235,3 +235,37 @@ h2 { margin: 0; font-size: 16px; font-weight: 700; }
 .todo-row.done .todo-meta { text-decoration: none; }
 .day-nav { display: flex; align-items: center; gap: 8px; }
 .day-label { flex: 1; height: 44px; border: 1px solid var(--line); background: var(--surface); border-radius: 22px; font-size: 14px; font-weight: 700; }
+
+/* 날짜 칸이 휴대폰에서 옆으로 넘치지 않게 */
+.field, .field-row > * { min-width: 0; }
+.field input[type=date], .field input[type=time] { -webkit-appearance: none; appearance: none; display: block; min-width: 0; max-width: 100%; text-align: left; line-height: 46px; }
+.field input[type=date]::-webkit-date-and-time-value, .field input[type=time]::-webkit-date-and-time-value { text-align: left; }
+/* 날짜 누르면 달력 */
+.date-jump { position: relative; display: inline-flex; align-items: center; justify-content: center; }
+.date-jump-text { display: inline-flex; align-items: center; gap: 6px; pointer-events: none; }
+.date-jump input[type=date] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; border: 0; padding: 0; margin: 0; font-size: 16px; cursor: pointer; -webkit-appearance: none; appearance: none; }
+.date-jump.day-label { display: flex; }
+.head-date { font-size: 13px; color: var(--muted); min-height: 28px; padding-right: 4px; }
+.back-today { align-self: center; }
+
+/* 투두: 동그라미는 체크, 글자는 고치기 */
+.todo-wrap.todo-row { gap: 0; padding: 0; }
+.todo-tick { border: none; background: transparent; padding: 8px 9px 8px 0; min-width: 32px; min-height: 40px; display: flex; align-items: flex-start; justify-content: flex-start; }
+.todo-row .txt { border: none; background: transparent; text-align: left; padding: 7px 0; color: inherit; font: inherit; font-size: 14px; }
+.todo-row.done .txt .todo-meta { text-decoration: none; }
+/* 공휴일 */
+.cell { height: auto; min-height: 50px; }
+.cell .hol { font-size: 9px; line-height: 1; color: var(--sun); max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.hol-line { margin: 0; font-size: 13px; color: var(--sun); }
+/* 일기 사진 */
+.diary-head { margin: 0; font-weight: 700; font-size: 15px; }
+.photo-strip { display: flex; gap: 8px; overflow-x: auto; }
+.photo-strip:empty { display: none; }
+.photo { position: relative; flex-shrink: 0; }
+.photo-img { border: none; padding: 0; background: transparent; display: block; }
+.photo-img img { width: 96px; height: 96px; object-fit: cover; border-radius: 14px; display: block; }
+.photo-img.big img { width: min(78vw, 360px); height: auto; max-height: 60vh; object-fit: contain; }
+.photo-x { position: absolute; top: 4px; right: 4px; width: 26px; height: 26px; border-radius: 13px; border: none; background: rgba(15,15,30,.55); color: #fff; font-size: 16px; line-height: 1; padding: 0; }
+.photo-add { align-self: flex-start; cursor: pointer; }
+.day.hol-day small, .day.hol-day b { color: var(--sun); }
+.day.hol-day[aria-pressed="true"] small, .day.hol-day[aria-pressed="true"] b { color: inherit; }
