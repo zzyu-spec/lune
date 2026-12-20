@@ -128,7 +128,7 @@
   const evEnd = (e) => (e.endDate && e.endDate > e.date ? e.endDate : e.date);
   const isMulti = (e) => evEnd(e) !== e.date;
   // 반복: 매일·매주(요일)·매달·매년, 끝나는 날, 날짜별 건너뛰기
-  const REP = [['', '안 함'], ['daily', '매일'], ['weekly', '매주'], ['monthly', '매달'], ['yearly', '매년']];
+  const REP = [['', '없음'], ['daily', '매일'], ['weekly', '매주'], ['monthly', '매달'], ['yearly', '매년']];
   const isRep = (o) => !!(o && o.repeat && o.repeat.type);
   const repDays = (o) => (o.repeat.days && o.repeat.days.length ? o.repeat.days : [parse(o.date).getDay()]);
   function occursOn(o, d) {
@@ -713,7 +713,7 @@
       extra: has(e.title) ? '' : snip(e.memo) || snip(e.place) }))]);
     if (k === '전체' || k === '할 일') groups.push(['할 일', db.todos.filter((x) => has(x.title, x.memo, ...subs(x).map((sb) => sb.title))).sort((a, b) => (a.done - b.done) || near(todoDay(a)) - near(todoDay(b))).map((x) => ({
       act: `data-act="todo-edit" data-id="${x.id}"`, title: x.title, dot: 'c-t' + Math.max(0, tcats().findIndex((c) => c.name === x.cat)), done: x.done,
-      meta: [isRep(x) ? repText(x) : todoDay(x) ? label(todoDay(x)) : '날짜 없음', x.done ? '끝냄' : ''].filter(Boolean).join(' · '),
+      meta: [isRep(x) ? repText(x) : todoDay(x) ? label(todoDay(x)) : '날짜 없음', x.done ? '완료' : ''].filter(Boolean).join(' · '),
       extra: has(x.title) ? '' : snip(x.memo) || snip(subs(x).map((sb) => sb.title).join(', ')) }))]);
     if (k === '전체' || k === '루틴') groups.push(['루틴', db.routines.filter((r) => has(r.name, r.when)).map((r) => ({
       act: `data-act="routine-edit" data-id="${r.id}"`, title: r.name, dot: 'c-' + catKey(r.cat), meta: freqText(r) + (r.when ? ' · ' + r.when : ''), extra: '' }))]);
@@ -792,7 +792,7 @@
   sheetDel.addEventListener('click', () => { if (onDelete && confirm(delMsg)) { onDelete(); save(); sheet.close(); render(); } });
 
   // 일정 알림: 언제 올지 일정마다 골라요
-  const ALERTS = [['', '없음'], ['0', '시작할 때'], ['10', '10분 전'], ['30', '30분 전'], ['60', '1시간 전'], ['1440', '하루 전'], ['at', '시간 정하기']];
+  const ALERTS = [['', '없음'], ['0', '시작 시각'], ['10', '10분 전'], ['30', '30분 전'], ['60', '1시간 전'], ['1440', '하루 전'], ['at', '시간 정하기']];
   function alertField(e) {
     const a = String(e.alert || ''); const isAt = a.startsWith('at:');
     return `<div class="field"><span>알림</span><div class="opt-grid">${ALERTS.map(([v, l]) => `<label><input type="radio" name="alert" value="${v}" ${(isAt ? v === 'at' : v === a) ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div><span class="muted small-note" id="alert-note"></span></div>
@@ -861,7 +861,7 @@
   // 할 일 날짜 옮기기 · 다시 하기 (반복 할 일은 해당 날짜만 이동)
   function moveField(x, occ) {
     const from = occ || x.date || today(); const tmr = addDays(today(), 1);
-    return `<div class="field"><span>${isRep(x) ? esc(label(from)) + ' 할 일 옮기기' : '날짜 옮기기'}</span><div class="move-row">
+    return `<div class="field"><span>${isRep(x) ? esc(label(from)) + ' 할 일 이동' : '날짜 이동'}</span><div class="move-row">
       ${from !== tmr ? '<button type="button" class="bag-item" data-act="todo-move" data-to="' + tmr + '">내일로 이동</button>' : ''}
       <label class="bag-item move-pick">날짜 변경<input type="date" data-move="move" value="${from}" aria-label="옮길 날짜 고르기"></label>
       <label class="bag-item move-pick">다시 하기<input type="date" data-move="copy" value="${addDays(from, 1)}" aria-label="또 할 날짜 고르기"></label>
