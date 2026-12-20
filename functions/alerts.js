@@ -47,7 +47,7 @@
     if (r.type === 'yearly') return d.slice(5) === o.date.slice(5);
     return false;
   }
-  const LEAD_TEXT = { 0: '지금 시작해요', 10: '10분 뒤 시작해요', 30: '30분 뒤 시작해요', 60: '1시간 뒤 시작해요', 1440: '내일이에요' };
+  const LEAD_TEXT = { 0: '지금 시작', 10: '10분 뒤 시작', 30: '30분 뒤 시작', 60: '1시간 뒤 시작', 1440: '내일 일정' };
 
   // from < 알림 시각 <= to 인 알림들
   function due(db, from, to, tz) {
@@ -63,7 +63,7 @@
         let at, body;
         const base = isTime(e.start) ? e.start.slice(0, 5) : '09:00';
         if (a.startsWith('at:') && isTime(a.slice(3))) { at = zoned(d, a.slice(3, 8), tz); body = (isTime(e.start) ? e.start.slice(0, 5) + ' 시작' : '오늘 일정'); }
-        else if (/^\d+$/.test(a)) { const min = Number(a); at = zoned(d, base, tz) - min * 60000; body = LEAD_TEXT[min] || min + '분 뒤 시작해요'; if (isTime(e.start)) body += ' · ' + e.start.slice(0, 5); }
+        else if (/^\d+$/.test(a)) { const min = Number(a); at = zoned(d, base, tz) - min * 60000; body = LEAD_TEXT[min] || min + '분 뒤 시작'; if (isTime(e.start)) body += ' · ' + e.start.slice(0, 5); }
         else continue;
         if (e.place) body += ' · ' + e.place;
         if (at > from && at <= to) out.push({ tag: 'e:' + e.id + ':' + d + ':' + at, at, title: e.title, body, route: 'calendar', date: d });

@@ -97,7 +97,7 @@
     for (const k of ['events', 'todos', 'routines']) (db[k] || []).forEach((x) => { if (!x) return; const key = k + ':' + x.id; const sg = sig(x); if (seen.get(key) !== sg) { x.u = now; seen.set(key, sg); } });
     for (const [d, e] of Object.entries(db.diary || {})) { if (!e) continue; const sg = sig(e); if (seen.get('d:' + d) !== sg) { e.u = now; seen.set('d:' + d, sg); } }
   }
-  function save(notify = true) { if (notify) stamp(); try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) { alert('저장 공간이 부족해서 저장하지 못했어요.'); } if (notify) window.dispatchEvent(new CustomEvent('lune-saved')); }
+  function save(notify = true) { if (notify) stamp(); try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) { alert('저장 공간이 부족하여 저장하지 못했습니다.'); } if (notify) window.dispatchEvent(new CustomEvent('lune-saved')); }
   const tomb = (id) => { db.deleted[id] = Date.now(); };
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 
@@ -200,17 +200,17 @@
       ${days.includes(sel) ? '' : `<p class="week-range">${esc(shortDate(ws))} – ${esc(shortDate(addDays(ws, 6)))}</p>`}
       <div id="wx-slot">${wxHtml(sel)}</div>
       <section class="card section">
-        <div class="row"><div class="bag-title"><h2>가방 속</h2>${bagList.length ? `<span class="muted">${packed}/${bagList.length} 챙김</span>` : ''}</div>${bagList.length ? '<button class="link-btn" data-act="bag-manage">목록 고치기</button>' : ''}</div>
+        <div class="row"><div class="bag-title"><h2>준비물</h2>${bagList.length ? `<span class="muted">${packed}/${bagList.length} 완료</span>` : ''}</div>${bagList.length ? '<button class="link-btn" data-act="bag-manage">목록 편집</button>' : ''}</div>
         <div class="bag">
           ${bagList.map((b) => `<button class="bag-item" data-act="bag" data-id="${b.id}" aria-pressed="${!!bagDone[b.id]}">${bagDone[b.id] ? CHECK : ''}${esc(b.name)}</button>`).join('')}
-          <button class="bag-item bag-add" data-act="bag-new">+ 챙길 것</button>
+          <button class="bag-item bag-add" data-act="bag-new">+ 추가</button>
         </div>
       </section>
       <section class="section">
         <div class="row"><h2>${rel(sel) ? rel(sel) + ' 일정' : esc(shortDate(sel)) + ' 일정'}</h2><a class="link-btn" href="#calendar">캘린더에서 보기</a></div>
         ${HOLIDAYS[sel] ? `<p class="hol-line">${esc(HOLIDAYS[sel])}</p>` : ''}
-        ${evs.length ? evs.map(eventCard).join('') : '<p class="empty">일정이 없어요. 아래 + 로 추가해 보세요.</p>'}
-        ${left ? `<a class="link-btn" href="#todo">남은 할 일 ${left}개 보기</a>` : ''}
+        ${evs.length ? evs.map(eventCard).join('') : '<p class="empty">등록된 일정이 없습니다.</p>'}
+        ${left ? `<a class="link-btn" href="#todo">남은 할 일 ${left}개</a>` : ''}
       </section>`;
   }
   function eventCard(e) {
@@ -280,7 +280,7 @@
       <section class="section">
         <h2>${esc(label(ui.calDay))}${rel(ui.calDay) ? ' · ' + rel(ui.calDay) : ''}</h2>
         ${HOLIDAYS[ui.calDay] ? `<p class="hol-line">${esc(HOLIDAYS[ui.calDay])}</p>` : ''}
-        ${list.length ? list.map((e) => `<button class="mini" data-act="event-edit" data-id="${e.id}" data-occ="${e._occ || ''}"><span class="dot c-${catKey(e.cat)}"></span><span class="t">${esc(isMulti(e) ? spanText(e) : e.start ? e.start + (e.end ? ' – ' + e.end : '') : '종일')}</span><span class="n">${esc(e.title)}</span><span class="chip c-${catKey(e.cat)}">${esc(cn(e.cat))}</span></button>`).join('') : '<p class="empty">이날은 일정이 없어요.</p>'}
+        ${list.length ? list.map((e) => `<button class="mini" data-act="event-edit" data-id="${e.id}" data-occ="${e._occ || ''}"><span class="dot c-${catKey(e.cat)}"></span><span class="t">${esc(isMulti(e) ? spanText(e) : e.start ? e.start + (e.end ? ' – ' + e.end : '') : '종일')}</span><span class="n">${esc(e.title)}</span><span class="chip c-${catKey(e.cat)}">${esc(cn(e.cat))}</span></button>`).join('') : '<p class="empty">등록된 일정이 없습니다.</p>'}
       </section>`;
   }
 
@@ -309,9 +309,9 @@
   function todoRow(x, d, compact) {
     const ss = subs(x); const n = ss.filter((sb) => subDone(x, sb)).length;
     const list = ss.length && !compact ? `<div class="subs">${ss.map((sb) => { const on = subDone(x, sb); return `<button class="sub ${on ? 'on' : ''}" data-act="sub-toggle" data-id="${x.id}" data-sid="${sb.id}" data-occ="${x._occ || ''}" aria-pressed="${on}"><span class="sub-box">${on ? CHECK : ''}</span><span class="sub-t">${esc(sb.title)}</span></button>`; }).join('')}</div>` : '';
-    return `<div class="todo-wrap todo-row ${x.done ? 'done' : ''}"><button class="todo-tick" data-act="todo-toggle" data-id="${x.id}" data-occ="${x._occ || ''}" aria-pressed="${!!x.done}" aria-label="${esc(x.title)} ${x.done ? '안 한 걸로 돌리기' : '끝냈어요'}"><span class="check">${CHECK}</span></button><div class="todo-main"><button class="txt" data-act="todo-edit" data-id="${x.id}" data-occ="${x._occ || ''}">${esc(x.title)}${ss.length && compact ? `<span class="sub-count">${n}/${ss.length}</span>` : ''}${memoLine(x.memo)}${todoMeta(x, d)}</button>${list}</div></div>`;
+    return `<div class="todo-wrap todo-row ${x.done ? 'done' : ''}"><button class="todo-tick" data-act="todo-toggle" data-id="${x.id}" data-occ="${x._occ || ''}" aria-pressed="${!!x.done}" aria-label="${esc(x.title)} ${x.done ? '완료 취소' : '완료'}"><span class="check">${CHECK}</span></button><div class="todo-main"><button class="txt" data-act="todo-edit" data-id="${x.id}" data-occ="${x._occ || ''}">${esc(x.title)}${ss.length && compact ? `<span class="sub-count">${n}/${ss.length}</span>` : ''}${memoLine(x.memo)}${todoMeta(x, d)}</button>${list}</div></div>`;
   }
-  const leftText = (xs) => { const n = xs.filter((x) => !x.done).length; return xs.length ? (n ? n + '개 남음' : '다 했어요') : ''; };
+  const leftText = (xs) => { const n = xs.filter((x) => !x.done).length; return xs.length ? (n ? n + '개 남음' : '모두 완료') : ''; };
   function dayTodos(d) {
     const list = db.todos.filter((x) => onDay(x, d)).concat(repTodosOn(d));
     if (d === today()) db.todos.forEach((x) => { if ((overdue(x) || (!isRep(x) && !x.date && x.due && x.due > d && !x.done)) && !list.includes(x)) list.push(x); });
@@ -341,7 +341,7 @@
         return `<div class="card slot">
           <div class="slot-head"><span class="slot-ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${s.icon}"/></svg></span>
           <div><b style="font-size:15px">${s.name}</b><div class="muted" style="font-size:12px">${s.range}</div></div><span class="muted" style="margin-left:auto">${leftText(its)}</span></div>
-          ${its.length ? its.map((x) => todoRow(x, d)).join('') : '<p class="muted" style="margin:4px 0">아직 없어요.</p>'}
+          ${its.length ? its.map((x) => todoRow(x, d)).join('') : '<p class="muted" style="margin:4px 0">항목이 없습니다.</p>'}
         </div>`;
       }).join('')}</div>`;
     else {
@@ -357,7 +357,7 @@
         ${days.map((k) => group(label(k), dated.filter((x) => todoDay(x) === k))).join('')}
         ${group('날짜 없음', none)}
         ${reps.length ? `<div class="card slot"><div class="row" style="margin-bottom:4px"><b style="font-size:15px">반복하는 할 일</b><span class="muted">${reps.length}개</span></div>${reps.map((x) => `<div class="todo-wrap todo-row"><span class="rep-ico" aria-hidden="true">${REP_ICO}</span><button class="txt" data-act="todo-edit" data-id="${x.id}">${esc(x.title)}<span class="todo-meta">${esc(repText(x))}</span></button></div>`).join('')}</div>` : ''}
-        ${late.length || days.length || none.length || reps.length ? '' : '<p class="empty">할 일이 없어요.</p>'}
+        ${late.length || days.length || none.length || reps.length ? '' : '<p class="empty">등록된 할 일이 없습니다.</p>'}
       </div>`;
     }
     const doneAny = db.todos.some((x) => x.done);
@@ -368,9 +368,9 @@
         <button class="icon-btn" data-act="todo-day" data-step="-1" aria-label="전날"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
         ${dateJump('todoDay', d, 'day-label', true)}
         <button class="icon-btn" data-act="todo-day" data-step="1" aria-label="다음 날"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
-      </div>${d !== today() ? '<button class="link-btn back-today" data-act="todo-day" data-step="0">오늘로 돌아가기</button>' : ''}`}
+      </div>${d !== today() ? '<button class="link-btn back-today" data-act="todo-day" data-step="0">오늘로 이동</button>' : ''}`}
       ${body}
-      ${doneAny ? '<button class="link-btn" data-act="todo-clear" style="align-self:center">끝낸 일 지우기</button>' : ''}`;
+      ${doneAny ? '<button class="link-btn" data-act="todo-clear" style="align-self:center">완료 항목 삭제</button>' : ''}`;
   }
 
   // ---------- 루틴 ----------
@@ -418,7 +418,7 @@
       <header class="head"><div><p>이번 주</p><h1>루틴</h1></div></header>
       <div class="card ring-card">
         <div class="ring"><svg width="88" height="88" viewBox="0 0 88 88" role="img" aria-label="이번 주 달성률 ${Math.round(ratio * 100)}퍼센트"><circle cx="44" cy="44" r="38" fill="none" stroke="var(--soft)" stroke-width="8"/>${ratio > 0 ? `<circle cx="44" cy="44" r="38" fill="none" stroke="var(--accent)" stroke-width="8" stroke-linecap="round" stroke-dasharray="${(c * ratio).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 44 44)"/>` : ''}</svg><b>${Math.round(ratio * 100)}%</b></div>
-        <div><div style="font-size:15px;font-weight:700">이번 주 달성률</div><div class="muted" style="line-height:1.5">오늘 할 루틴 ${dueToday.length}개 중 ${todayDone}개 했어요.</div></div>
+        <div><div style="font-size:15px;font-weight:700">이번 주 달성률</div><div class="muted" style="line-height:1.5">오늘 루틴 ${dueToday.length}개 중 ${todayDone}개 완료</div></div>
       </div>
       <section class="section">
         <div class="row"><h2>루틴</h2></div>
@@ -429,7 +429,7 @@
             <button class="tick" data-act="routine-tick" data-id="${r.id}" aria-pressed="${on}" aria-label="${esc(r.name)} 오늘 완료"${due || on ? '' : ' style="opacity:.45"'}>${CHECK.replace('width="14" height="14"', 'width="18" height="18"')}</button></div>
             <div class="week-dots">${days.map((d) => `<div><i class="${doneOn(r, d) ? 'on' : ''} ${d === t ? 'today' : ''} ${d > t ? 'future' : ''} ${dueOn(r, d) ? '' : 'rest'}"></i>${WD[parse(d).getDay()]}</div>`).join('')}</div>
           </div>`;
-        }).join('') : '<p class="empty">반복해서 하고 싶은 일을 + 로 추가해 보세요.</p>'}
+        }).join('') : '<p class="empty">등록된 루틴이 없습니다.</p>'}
       </section>`;
   }
 
@@ -443,19 +443,19 @@
       <header class="head"><div>${dateJump('diaryDay', d, 'head-date')}<h1>일기</h1></div>
         ${d !== today() ? '<div class="head-actions"><button class="btn ghost" data-act="diary-today">오늘로</button></div>' : ''}</header>
       <div class="section">
-        <p class="muted" style="margin:0">오늘 기분은 어땠어요?</p>
+        <p class="muted" style="margin:0">오늘의 기분</p>
         <div class="moods">${MOODS.map(([n, col]) => `<button class="mood" data-act="mood" data-mood="${n}" aria-pressed="${e.mood === n}"><i style="background:${col}"></i>${n}</button>`).join('')}</div>
       </div>
       <form class="card diary-card" id="diary-form">
         ${e.title ? `<p class="diary-head">${esc(e.title)}</p>` : ''}
-        <textarea name="body" aria-label="일기 내용" placeholder="오늘 있었던 일을 적어 보세요">${esc(e.body || '')}</textarea>
+        <textarea name="body" aria-label="일기 내용" placeholder="내용 입력">${esc(e.body || '')}</textarea>
         <div class="photo-strip" id="diary-photos" data-date="${d}"></div>
-        <label class="bag-item bag-add photo-add">+ 사진 넣기<input type="file" accept="image/*" multiple id="photo-pick" hidden></label>
+        <label class="bag-item bag-add photo-add">+ 사진 추가<input type="file" accept="image/*" multiple id="photo-pick" hidden></label>
         <div class="row" style="align-items:center"><span class="muted" id="d-count">${(e.body || '').length}자</span><span class="muted" id="d-saved" aria-live="polite"></span></div>
       </form>
       <section class="section">
         <h2>지난 기록</h2>
-        ${past.length ? past.map((k) => { const p = db.diary[k]; const dd = parse(k); return `<button class="past" data-act="diary-open" data-date="${k}"><div class="d"><b>${dd.getDate()}</b><span>${dd.getMonth() + 1}월 ${WD[dd.getDay()]}</span></div><div class="c"><b>${esc(p.title || (p.body || '').split('\n')[0].slice(0, 30) || '기분만 남긴 날')}</b><span>${esc((p.title ? p.body || '' : (p.body || '').split('\n').slice(1).join(' ')).slice(0, 60))}</span></div>${p.ph ? '<span class="muted" style="font-size:12px">사진 ' + p.ph + '</span>' : ''}<span class="dot" style="width:10px;height:10px;border-radius:5px;background:${moodColor(p.mood)}"></span></button>`; }).join('') : '<p class="empty">아직 지난 기록이 없어요.</p>'}
+        ${past.length ? past.map((k) => { const p = db.diary[k]; const dd = parse(k); return `<button class="past" data-act="diary-open" data-date="${k}"><div class="d"><b>${dd.getDate()}</b><span>${dd.getMonth() + 1}월 ${WD[dd.getDay()]}</span></div><div class="c"><b>${esc(p.title || (p.body || '').split('\n')[0].slice(0, 30) || '기분만 남긴 날')}</b><span>${esc((p.title ? p.body || '' : (p.body || '').split('\n').slice(1).join(' ')).slice(0, 60))}</span></div>${p.ph ? '<span class="muted" style="font-size:12px">사진 ' + p.ph + '</span>' : ''}<span class="dot" style="width:10px;height:10px;border-radius:5px;background:${moodColor(p.mood)}"></span></button>`; }).join('') : '<p class="empty">이전 기록이 없습니다.</p>'}
       </section>`;
   }
 
@@ -464,15 +464,15 @@
   function viewLogin() {
     const c = cloud();
     return `
-      <header class="head"><div><p>하루결 계정으로 로그인해요</p><h1>lune</h1></div></header>
+      <header class="head"><div><p>하루결 계정으로 로그인</p><h1>lune</h1></div></header>
       <form class="card section" id="login-form">
         <label class="field"><span>이메일</span><input type="email" name="email" autocomplete="username" required></label>
         <label class="field"><span>비밀번호</span><input type="password" name="password" autocomplete="current-password" required></label>
         ${c.error ? `<p class="muted" style="margin:0;color:var(--sun)">${esc(c.error)}</p>` : ''}
         <button class="btn primary" type="submit">로그인</button>
       </form>
-      <p class="muted" style="margin:0;text-align:center">로그인하면 폰·아이패드 어디서든 같은 기록을 볼 수 있어요.</p>
-      <button class="link-btn" data-act="skip-login" style="align-self:center">로그인 없이 이 기기에서만 쓰기</button>`;
+      <p class="muted" style="margin:0;text-align:center">로그인하면 여러 기기에서 같은 기록을 사용할 수 있습니다.</p>
+      <button class="link-btn" data-act="skip-login" style="align-self:center">로그인 없이 사용</button>`;
   }
   function viewSettings() {
     const c = cloud();
@@ -481,7 +481,7 @@
         <p class="muted" style="margin:0">${esc(c.email)}</p>
         <button class="btn ghost" data-act="logout">로그아웃</button>` : `
         <div class="row"><h2>계정</h2></div>
-        <p class="muted" style="margin:0">로그인하지 않아서 이 기기에만 저장돼요.</p>
+        <p class="muted" style="margin:0">로그인하지 않은 상태입니다. 기록은 이 기기에만 저장됩니다.</p>
         <button class="btn primary" data-act="go-login">로그인</button>`;
     return `
       <header class="head"><div><p>계정 · 기록 관리</p><h1>설정</h1></div></header>
@@ -504,7 +504,7 @@
         <button class="btn ghost" data-act="export">백업 파일 저장</button>
         <label class="btn ghost" style="display:flex;align-items:center;justify-content:center">백업 파일 불러오기<input type="file" accept="application/json" id="import" hidden></label>
       </div>
-      <a class="link-btn" href="#today" style="align-self:center">오늘로 돌아가기</a>`;
+      <a class="link-btn" href="#today" style="align-self:center">오늘로 이동</a>`;
   }
 
   // ---------- 그리기 ----------
@@ -537,7 +537,7 @@
   function wxHtml(date) {
     if (prefs.wxOff) return '';
     const ok = wx && wx.key === wxKey() && wx.d && wx.d.daily;
-    if (!ok) return wxFail ? '<button class="wx wx-note" data-act="wx-retry">날씨를 불러오지 못했어요. 눌러서 다시 해 볼게요.</button>' : '<div class="wx wx-note" aria-hidden="true">날씨 불러오는 중…</div>';
+    if (!ok) return wxFail ? '<button class="wx wx-note" data-act="wx-retry">날씨 정보를 불러오지 못했습니다. 누르면 다시 시도합니다.</button>' : '<div class="wx wx-note" aria-hidden="true">날씨 불러오는 중…</div>';
     const dl = wx.d.daily; const i = dl.time.indexOf(date);
     if (i < 0) return '';
     const isT = date === today() && wx.d.current;
@@ -556,9 +556,9 @@
   function wxSheet() {
     openSheet('날씨 지역', `
       <p class="muted" style="margin:0">지금 지역: ${esc(prefs.wx.name)}</p>
-      <div class="wx-find"><input id="wx-q" placeholder="읍·면·동·리 (예: 조천읍, 역삼1동)" autocomplete="off" aria-label="동네 이름" enterkeyhint="search"><button type="button" class="btn ghost" data-act="wx-find">찾기</button></div>
+      <div class="wx-find"><input id="wx-q" placeholder="읍·면·동·리 (예: 조천읍, 역삼1동)" autocomplete="off" aria-label="동네 이름" enterkeyhint="search"><button type="button" class="btn ghost" data-act="wx-find">검색</button></div>
       <div id="wx-results" class="wx-results"></div>
-      <button type="button" class="btn ghost" data-act="wx-here">지금 있는 곳으로 하기</button>
+      <button type="button" class="btn ghost" data-act="wx-here">현재 위치 사용</button>
       <label class="check-line"><input type="checkbox" name="wxoff" ${prefs.wxOff ? 'checked' : ''}><span>홈에서 날씨 숨기기</span></label>
       <p class="muted small-note">지역 찾기 © OpenStreetMap · 날씨 Open-Meteo</p>`,
       (f) => { prefs.wxOff = !!f.wxoff; savePrefs(); });
@@ -571,7 +571,7 @@
     if (Date.now() - wxLastFind < 1000) return; wxLastFind = Date.now();
     box.innerHTML = '<p class="muted" style="margin:0">찾는 중…</p>';
     const show = (list) => {
-      if (!list.length) { box.innerHTML = '<p class="muted" style="margin:0">찾지 못했어요. "조천읍", "성산리", "역삼1동"처럼 읍·면·동·리 이름이나 시·군·구 이름으로 적어 보세요.</p>'; return; }
+      if (!list.length) { box.innerHTML = '<p class="muted" style="margin:0">검색 결과가 없습니다. "조천읍", "성산리", "역삼1동"처럼 읍·면·동·리 또는 시·군·구 이름으로 입력하세요.</p>'; return; }
       box.innerHTML = list.slice(0, 8).map((x) => `<button type="button" class="wx-pick" data-act="wx-pick" data-lat="${Number(x.lat).toFixed(4)}" data-lon="${Number(x.lon).toFixed(4)}" data-name="${esc(x.name)}"><b>${esc(x.name)}</b><span>${esc(x.area)}</span></button>`).join('');
     };
     const osmQ = (text) => fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&countrycodes=kr&accept-language=ko&limit=10&q=' + encodeURIComponent(text))
@@ -598,7 +598,7 @@
     const om = () => fetch('https://geocoding-api.open-meteo.com/v1/search?count=8&language=ko&name=' + encodeURIComponent(q)).then((r) => r.json())
       .then((d) => (d.results || []).map((x) => ({ name: /[가-힣]/.test(x.name) ? x.name : q, area: [x.admin1, x.admin2].filter((v) => v && /[가-힣]/.test(v)).join(' ') || x.country || '', lat: x.latitude, lon: x.longitude })));
     osm().catch(() => []).then((list) => (list.length ? list : om().catch(() => null))).then((list) => {
-      if (list === null) { box.innerHTML = '<p class="muted" style="margin:0">지금은 찾을 수 없어요. 인터넷 연결을 확인해 주세요.</p>'; return; }
+      if (list === null) { box.innerHTML = '<p class="muted" style="margin:0">지금은 검색할 수 없습니다. 인터넷 연결을 확인하세요.</p>'; return; }
       show(list);
     });
   }
@@ -630,7 +630,7 @@
     const token = await cloud().idToken();
     const r = await fetch(PUSH_API + path, { method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
     const j = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(j.error || '서버에 연결하지 못했어요.');
+    if (!r.ok) throw new Error(j.error || '서버에 연결하지 못했습니다.');
     return j;
   }
   async function pushRegister() {
@@ -648,16 +648,16 @@
     const signed = cloud().state === 'signedIn';
     const closedOk = signed && pushHealth && pushHealth.publicKey;
     const on = prefs.notify && perm === 'granted';
-    if (perm === 'none') body = '<p class="muted" style="margin:0">아이폰은 Safari 공유 버튼에서 홈 화면에 추가한 뒤, 홈 화면의 lune으로 열어야 알림을 켤 수 있어요.</p>';
-    else if (perm === 'denied') body = '<p class="muted" style="margin:0">알림이 막혀 있어요. 아이폰 설정 → 알림 → lune에서 허용해 주세요.</p>';
+    if (perm === 'none') body = '<p class="muted" style="margin:0">아이폰은 Safari 공유 버튼에서 홈 화면에 추가한 뒤, 홈 화면의 lune으로 열어야 알림을 켤 수 있습니다.</p>';
+    else if (perm === 'denied') body = '<p class="muted" style="margin:0">알림이 차단되어 있습니다. 아이폰 설정 → 알림 → lune에서 허용하세요.</p>';
     else if (on) body = `
-        <p class="muted" style="margin:0">일정은 일정마다 고른 때에, 할 일은 정한 알림 시간에 알려요.</p>
-        ${closedOk && !pushOn() ? '<button class="btn primary" data-act="push-on">닫혀 있을 때도 받기</button>' : ''}
+        <p class="muted" style="margin:0">일정은 일정별로 설정한 시점에, 할 일은 설정한 알림 시간에 알립니다.</p>
+        ${closedOk && !pushOn() ? '<button class="btn primary" data-act="push-on">백그라운드 알림</button>' : ''}
         <div class="field-row"><button class="btn ghost" data-act="notify-test">알림 확인</button><button class="btn ghost" data-act="notify-off">알림 끄기</button></div>`;
     else body = '<button class="btn primary" data-act="notify-on">알림 켜기</button>';
-    const note = !on ? '' : pushOn() ? 'lune이 닫혀 있어도 이 기기로 와요.' : !signed ? '지금은 lune이 열려 있을 때만 와요. 로그인하면 닫혀 있을 때도 받을 수 있어요.' : pushHealth === false ? '지금은 lune이 열려 있을 때만 와요. 닫혀 있을 때 오는 알림은 서버를 올리면 켜져요.' : 'lune이 열려 있을 때만 와요.';
+    const note = !on ? '' : pushOn() ? 'lune이 닫혀 있어도 이 기기로 알림을 받습니다.' : !signed ? '현재는 lune이 열려 있을 때만 알림을 받습니다. 로그인하면 백그라운드 알림을 사용할 수 있습니다.' : pushHealth === false ? '현재는 lune이 열려 있을 때만 알림을 받습니다. 백그라운드 알림은 서버를 설정하면 사용할 수 있습니다.' : 'lune이 열려 있을 때만 알림을 받습니다.';
     return `<div class="card settings">
-        <div class="row"><h2>알림</h2><span class="muted">${on ? (pushOn() ? '켜짐 · 닫혀 있을 때도' : '켜짐') : '꺼짐'}</span></div>
+        <div class="row"><h2>알림</h2><span class="muted">${on ? (pushOn() ? '켜짐 · 백그라운드' : '켜짐') : '꺼짐'}</span></div>
         ${body}
         ${note ? `<p class="muted small-note">${note}</p>` : ''}
       </div>`;
@@ -694,13 +694,13 @@
     const k = ui.sKind || '전체';
     return `
       <header class="head"><div><p>일정 · 할 일 · 루틴 · 일기</p><h1>검색</h1></div></header>
-      <label class="search-box">${SEARCH_ICO}<input id="search-q" type="search" value="${esc(ui.q || '')}" placeholder="찾고 싶은 말을 적어 보세요" autocomplete="off" enterkeyhint="search" aria-label="검색어"></label>
+      <label class="search-box">${SEARCH_ICO}<input id="search-q" type="search" value="${esc(ui.q || '')}" placeholder="검색어 입력" autocomplete="off" enterkeyhint="search" aria-label="검색어"></label>
       <div class="pills">${SKINDS.map((n) => `<button class="pill" data-act="search-kind" data-kind="${n}" aria-pressed="${n === k}">${n}</button>`).join('')}</div>
       <div id="search-res" class="section">${searchResults()}</div>`;
   }
   function searchResults() {
     const q = (ui.q || '').trim().toLowerCase(); const k = ui.sKind || '전체';
-    if (!q) return '<p class="empty">제목, 메모, 장소, 일기 내용으로 찾을 수 있어요.</p>';
+    if (!q) return '<p class="empty">제목, 메모, 장소, 일기 내용을 검색합니다.</p>';
     const has = (...xs) => xs.some((v) => String(v || '').toLowerCase().includes(q));
     const re = new RegExp(esc(q).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
     const mark = (v) => esc(v).replace(re, (m) => '<mark>' + m + '</mark>');
@@ -720,11 +720,11 @@
     if (k === '전체' || k === '일기') groups.push(['일기', Object.keys(db.diary).filter((d) => { const e = db.diary[d] || {}; return has(e.title, e.body); }).sort((a, b) => b.localeCompare(a)).map((d) => {
       const e = db.diary[d]; return { act: `data-act="search-diary" data-date="${d}"`, title: e.title || label(d), dot: '', meta: e.title ? label(d) : '', extra: snip(e.body) || '' }; })]);
     const total = groups.reduce((n, g) => n + g[1].length, 0);
-    if (!total) return `<p class="empty">"${esc(ui.q.trim())}"${k === '전체' ? '' : ' (' + k + ')'}에 맞는 기록이 없어요.</p>`;
+    if (!total) return `<p class="empty">"${esc(ui.q.trim())}"${k === '전체' ? '' : ' (' + k + ')'}에 대한 검색 결과가 없습니다.</p>`;
     return groups.filter((g) => g[1].length).map(([name, list]) => `
       <div class="row s-head"><h2>${name}</h2><span class="muted">${list.length}개</span></div>
       ${list.slice(0, 30).map((r) => `<button class="s-row ${r.done ? 'done' : ''}" ${r.act}>${r.dot ? `<span class="dot ${r.dot}"></span>` : '<span class="dot s-diary"></span>'}<span class="s-main"><span class="s-title">${mark(r.title)}</span>${r.meta ? `<span class="s-meta">${esc(r.meta)}</span>` : ''}${r.extra ? `<span class="s-extra">${mark(r.extra)}</span>` : ''}</span></button>`).join('')}
-      ${list.length > 30 ? `<p class="muted" style="margin:0">${list.length - 30}개 더 있어요. 말을 더 붙여서 찾아보세요.</p>` : ''}`).join('');
+      ${list.length > 30 ? `<p class="muted" style="margin:0">${list.length - 30}개 더 있습니다. 검색어를 더 구체적으로 입력하세요.</p>` : ''}`).join('');
   }
   document.addEventListener('input', (ev) => {
     if (ev.target.id !== 'search-q') return;
@@ -770,10 +770,10 @@
   const sheetForm = document.getElementById('sheet-form');
   const sheetBody = document.getElementById('sheet-body');
   const sheetDel = document.getElementById('sheet-delete');
-  let onSave = null, onDelete = null, delMsg = '삭제할까요?', sheetCtx = null;
+  let onSave = null, onDelete = null, delMsg = '삭제하시겠습니까?', sheetCtx = null;
   const catOptions = (sel, kind = 'k') => `<div class="opt-grid" role="radiogroup" aria-label="카테고리">${catList(kind).map((c, i) => `<label class="c-${kind}${i}"><input type="radio" name="cat" value="${c.name}" ${c.name === sel ? 'checked' : ''}><span><span class="dot"></span>${esc(cn(c.name))}</span></label>`).join('')}</div>`;
   function openSheet(title, html, save, del, msg) {
-    delMsg = msg || '삭제할까요?';
+    delMsg = msg || '삭제하시겠습니까?';
     document.getElementById('sheet-title').textContent = title;
     sheetBody.innerHTML = html;
     liftPunct(sheetBody);
@@ -796,14 +796,14 @@
   function alertField(e) {
     const a = String(e.alert || ''); const isAt = a.startsWith('at:');
     return `<div class="field"><span>알림</span><div class="opt-grid">${ALERTS.map(([v, l]) => `<label><input type="radio" name="alert" value="${v}" ${(isAt ? v === 'at' : v === a) ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div><span class="muted small-note" id="alert-note"></span></div>
-      <label class="field" data-alert="at"><span>알릴 시간 (일정 날)</span><input type="time" name="alertAt" value="${isAt ? esc(a.slice(3, 8)) : '09:00'}"></label>`;
+      <label class="field" data-alert="at"><span>알림 시간 (일정 당일)</span><input type="time" name="alertAt" value="${isAt ? esc(a.slice(3, 8)) : '09:00'}"></label>`;
   }
   function alertSync() {
     const sync = () => {
       const v = (sheetForm.querySelector('input[name=alert]:checked') || {}).value || '';
       sheetForm.querySelectorAll('[data-alert]').forEach((el) => { el.hidden = el.dataset.alert !== v; });
       const note = document.getElementById('alert-note'); const st = sheetForm.querySelector('input[name=start]');
-      if (note) note.textContent = !v ? '' : !prefs.notify ? '설정에서 알림을 켜야 와요.' : ['0', '10', '30', '60', '1440'].includes(v) && st && !st.value ? '시작 시간이 없으면 오전 9시를 시작으로 봐요.' : '';
+      if (note) note.textContent = !v ? '' : !prefs.notify ? '설정에서 알림을 켜야 받을 수 있습니다.' : ['0', '10', '30', '60', '1440'].includes(v) && st && !st.value ? '시작 시간이 없으면 오전 9시를 기준으로 합니다.' : '';
     };
     sheetForm.querySelectorAll('input[name=alert], input[name=start]').forEach((el) => el.addEventListener('change', sync));
     sync();
@@ -813,7 +813,7 @@
     const wd = r.days && r.days.length ? r.days : [parse(o.date || today()).getDay()];
     return `<div class="field"><span>반복</span><div class="opt-grid">${REP.map(([v, l]) => `<label><input type="radio" name="rtype" value="${v}" ${t === v ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div></div>
       <div class="field" data-rep="weekly"><span>요일</span><div class="opt-grid">${[1, 2, 3, 4, 5, 6, 0].map((d) => `<label><input type="checkbox" name="rday" value="${d}" ${wd.includes(d) ? 'checked' : ''}><span>${WD[d]}</span></label>`).join('')}</div></div>
-      <label class="field" data-rep="daily weekly monthly yearly"><span>반복 끝나는 날짜 (비워 두면 계속)</span><input type="date" name="runtil" value="${esc(r.until || '')}"></label>`;
+      <label class="field" data-rep="daily weekly monthly yearly"><span>반복 종료일 (비워 두면 계속 반복)</span><input type="date" name="runtil" value="${esc(r.until || '')}"></label>`;
   }
   function repSync() {
     const sync = () => { const t = (sheetForm.querySelector('input[name=rtype]:checked') || {}).value || ''; sheetForm.querySelectorAll('[data-rep]').forEach((el) => { el.hidden = !el.dataset.rep.split(' ').includes(t); }); };
@@ -829,12 +829,12 @@
   const skipBtn = (o, occ, what) => (isRep(o) && occ ? `<button type="button" class="btn ghost occ-skip" data-act="occ-skip">${esc(label(occ))} ${what}만 빼기</button>` : '');
   function eventSheet(e, date, occ) {
     const isNew = !e; e = e || { date: date || today(), start: '', end: '', title: '', cat: '기본', place: '' };
-    openSheet(isNew ? '일정 추가' : '일정 고치기', `
+    openSheet(isNew ? '일정 추가' : '일정 편집', `
       <label class="field"><span>제목</span><input name="title" value="${esc(e.title)}" required autocomplete="off"></label>
       <div class="field-row"><label class="field"><span>시작 날짜</span><input type="date" name="date" value="${e.date}" required></label><label class="field"><span>끝 날짜</span><input type="date" name="endDate" value="${esc(isMulti(e) ? e.endDate : '')}"></label></div>
       <div class="field-row"><label class="field"><span>시작 시간</span><input type="time" name="start" value="${esc(e.start)}"></label><label class="field"><span>끝 시간</span><input type="time" name="end" value="${esc(e.end)}"></label></div>
       <label class="field"><span>장소</span><input name="place" value="${esc(e.place)}" autocomplete="off"></label>
-      <label class="field"><span>메모</span><textarea name="memo" rows="2" placeholder="준비할 것, 주소, 연락처 같은 걸 적어 두세요">${esc(e.memo || '')}</textarea></label>
+      <label class="field"><span>메모</span><textarea name="memo" rows="2" placeholder="메모 입력">${esc(e.memo || '')}</textarea></label>
       ${alertField(e)}
       ${repField(e)}
       <div class="field"><span>카테고리</span>${catOptions(e.cat)}</div>
@@ -842,14 +842,14 @@
       (f) => {
         if (!f.title.trim()) return false;
         const v = { title: f.title.trim(), date: f.date, endDate: f.endDate && f.endDate > f.date ? f.endDate : '', start: f.start, end: f.end, place: f.place.trim(), memo: (f.memo || '').trim(), cat: f.cat || '기본', repeat: readRep(f, f.date), alert: f.alert === 'at' ? 'at:' + (f.alertAt || '09:00') : f.alert || '' };
-        if (f.endDate && f.endDate < f.date) { alert('끝 날짜가 시작 날짜보다 빨라요.'); return false; }
+        if (f.endDate && f.endDate < f.date) { alert('종료일이 시작일보다 빠릅니다.'); return false; }
         if (isNew) db.events.push(Object.assign({ id: uid() }, v)); else Object.assign(e, v);
         if (!isRep(e) || !occ) { ui.picked = v.date; ui.calDay = v.date; ui.calMonth = v.date.slice(0, 7); }
       },
-      isNew ? null : () => { tomb(e.id); db.events = db.events.filter((x) => x.id !== e.id); }, isRep(e) ? '반복 일정 전체를 삭제할까요?' : '');
+      isNew ? null : () => { tomb(e.id); db.events = db.events.filter((x) => x.id !== e.id); }, isRep(e) ? '반복 일정 전체를 삭제하시겠습니까?' : '');
     sheetCtx = { item: e, occ }; repSync(); alertSync();
   }
-  const subLine = (sb) => `<div class="sub-line" data-sid="${sb.id}"><input value="${esc(sb.title)}" placeholder="작은 할 일" autocomplete="off" aria-label="작은 할 일"><button type="button" class="icon-btn sub-x" data-act="sub-x" aria-label="이 작은 할 일 빼기"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>`;
+  const subLine = (sb) => `<div class="sub-line" data-sid="${sb.id}"><input value="${esc(sb.title)}" placeholder="하위 할 일" autocomplete="off" aria-label="하위 할 일"><button type="button" class="icon-btn sub-x" data-act="sub-x" aria-label="하위 할 일 삭제"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>`;
   function addSubLine(after) {
     const box = document.getElementById('subs-edit'); if (!box) return;
     const t = document.createElement('div'); t.innerHTML = subLine({ id: uid(), title: '' }); const line = t.firstChild;
@@ -858,13 +858,13 @@
   }
   sheetForm.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && !ev.isComposing && ev.target.id === 'wx-q') { ev.preventDefault(); wxFind(); } });
   sheetForm.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && !ev.isComposing && ev.target.closest('.sub-line')) { ev.preventDefault(); if (ev.target.closest('#bag-edit')) addBagLine(ev.target.closest('.sub-line')); else addSubLine(ev.target.closest('.sub-line')); } });
-  // 할 일 날짜 옮기기 · 다음에 또 하기 (반복 할 일은 그날 것만 옮겨요)
+  // 할 일 날짜 옮기기 · 다시 하기 (반복 할 일은 해당 날짜만 이동)
   function moveField(x, occ) {
     const from = occ || x.date || today(); const tmr = addDays(today(), 1);
     return `<div class="field"><span>${isRep(x) ? esc(label(from)) + ' 할 일 옮기기' : '날짜 옮기기'}</span><div class="move-row">
-      ${from !== tmr ? '<button type="button" class="bag-item" data-act="todo-move" data-to="' + tmr + '">내일로</button>' : ''}
-      <label class="bag-item move-pick">다른 날로<input type="date" data-move="move" value="${from}" aria-label="옮길 날짜 고르기"></label>
-      <label class="bag-item move-pick">다음에 또 하기<input type="date" data-move="copy" value="${addDays(from, 1)}" aria-label="또 할 날짜 고르기"></label>
+      ${from !== tmr ? '<button type="button" class="bag-item" data-act="todo-move" data-to="' + tmr + '">내일로 이동</button>' : ''}
+      <label class="bag-item move-pick">날짜 변경<input type="date" data-move="move" value="${from}" aria-label="옮길 날짜 고르기"></label>
+      <label class="bag-item move-pick">다시 하기<input type="date" data-move="copy" value="${addDays(from, 1)}" aria-label="또 할 날짜 고르기"></label>
     </div></div>`;
   }
   function moveTodo(mode, to) {
@@ -875,7 +875,7 @@
     else if (isRep(x)) { const o = occ || x.date; x.skip = (x.skip || []).filter((d) => d !== o).concat(o); if (x.doneOn) delete x.doneOn[o]; db.todos.push(copy); }
     else { x.date = to; if (x.due && x.due < to) x.due = ''; }
     save(); sheet.close(); render();
-    toast(esc(label(to)) + (mode === 'copy' ? '에 또 넣었어요' : '로 옮겼어요'));
+    toast(esc(label(to)) + (mode === 'copy' ? '에 다시 추가했습니다' : '로 이동했습니다'));
   }
   function toast(html) {
     let t = document.getElementById('toast'); if (!t) { t = document.createElement('div'); t.id = 'toast'; t.className = 'toast'; t.setAttribute('role', 'status'); document.body.appendChild(t); }
@@ -883,15 +883,15 @@
   }
   function todoSheet(x, quad, occ) {
     const isNew = !x; x = x || { title: '', cat: tcats()[0].name, quad: quad || 0, slot: '오전', date: ui.todoDay, due: '' };
-    openSheet(isNew ? '할 일 추가' : '할 일 고치기', `
+    openSheet(isNew ? '할 일 추가' : '할 일 편집', `
       <label class="field"><span>할 일</span><input name="title" value="${esc(x.title)}" required autocomplete="off"></label>
-      <div class="field-row"><label class="field"><span>할 날짜</span><input type="date" name="date" value="${esc(x.date || '')}"></label><label class="field"><span>마감 날짜</span><input type="date" name="due" value="${esc(x.due || '')}"></label></div>
-      <button type="button" class="link-btn date-clear" data-act="date-clear">할 날짜 비우고 마감만 두기</button>
-      <div class="field"><span>어디에 둘까요?</span><div class="opt-grid">${QUADS.map((q, i) => `<label><input type="radio" name="quad" value="${i}" ${i === (x.quad || 0) ? 'checked' : ''}><span>${q.title}</span></label>`).join('')}</div></div>
-      <div class="field"><span>언제 할까요?</span><div class="opt-grid">${SLOTS.map((s) => `<label><input type="radio" name="slot" value="${s.name}" ${s.name === slotOf(x) ? 'checked' : ''}><span>${s.name}</span></label>`).join('')}</div></div>
-      <label class="field"><span>알림 시간 (정하면 그 시간에 알려요)</span><input type="time" name="time" value="${esc(x.time || '')}"></label>
-      <div class="field"><span>작은 할 일</span><div class="subs-edit" id="subs-edit">${subs(x).map(subLine).join('')}</div><button type="button" class="bag-item bag-add sub-add" data-act="sub-add">+ 작은 할 일</button></div>
-      <label class="field"><span>메모</span><textarea name="memo" rows="2" placeholder="필요한 내용을 적어 두세요">${esc(x.memo || '')}</textarea></label>
+      <div class="field-row"><label class="field"><span>예정일</span><input type="date" name="date" value="${esc(x.date || '')}"></label><label class="field"><span>마감일</span><input type="date" name="due" value="${esc(x.due || '')}"></label></div>
+      <button type="button" class="link-btn date-clear" data-act="date-clear">마감일만 설정</button>
+      <div class="field"><span>우선순위</span><div class="opt-grid">${QUADS.map((q, i) => `<label><input type="radio" name="quad" value="${i}" ${i === (x.quad || 0) ? 'checked' : ''}><span>${q.title}</span></label>`).join('')}</div></div>
+      <div class="field"><span>시간대</span><div class="opt-grid">${SLOTS.map((s) => `<label><input type="radio" name="slot" value="${s.name}" ${s.name === slotOf(x) ? 'checked' : ''}><span>${s.name}</span></label>`).join('')}</div></div>
+      <label class="field"><span>알림 시간</span><input type="time" name="time" value="${esc(x.time || '')}"></label>
+      <div class="field"><span>하위 할 일</span><div class="subs-edit" id="subs-edit">${subs(x).map(subLine).join('')}</div><button type="button" class="bag-item bag-add sub-add" data-act="sub-add">+ 추가</button></div>
+      <label class="field"><span>메모</span><textarea name="memo" rows="2" placeholder="메모 입력">${esc(x.memo || '')}</textarea></label>
       ${repField(Object.assign({}, x, { date: x.date || ui.todoDay }))}
       <div class="field"><span>카테고리</span>${catOptions(x.cat, 't')}</div>
       ${isNew ? '' : moveField(x, occ)}
@@ -905,16 +905,16 @@
         if (isNew) db.todos.push(Object.assign({ id: uid(), done: false }, v)); else Object.assign(x, v);
         if (v.date && !(rep && occ)) ui.todoDay = v.date;
       },
-      isNew ? null : () => { tomb(x.id); db.todos = db.todos.filter((t) => t.id !== x.id); }, isRep(x) ? '반복 할 일 전체를 삭제할까요?' : '');
+      isNew ? null : () => { tomb(x.id); db.todos = db.todos.filter((t) => t.id !== x.id); }, isRep(x) ? '반복 할 일 전체를 삭제하시겠습니까?' : '');
     sheetCtx = { item: x, occ }; repSync();
   }
   function routineSheet(r) {
     const isNew = !r; r = r || { name: '', when: '', cat: '기본', start: today() };
     const f = freqOf(r);
     const types = [['daily', '매일'], ['days', '요일 고르기'], ['interval', '며칠마다'], ['week', '일주일에 몇 번'], ['month', '한 달에 몇 번']];
-    openSheet(isNew ? '루틴 추가' : '루틴 고치기', `
+    openSheet(isNew ? '루틴 추가' : '루틴 편집', `
       <label class="field"><span>이름</span><input name="name" value="${esc(r.name)}" required autocomplete="off"></label>
-      <div class="field"><span>얼마나 자주</span><div class="opt-grid" id="freq-types">${types.map(([v, l]) => `<label><input type="radio" name="ftype" value="${v}" ${f.type === v ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div></div>
+      <div class="field"><span>반복 주기</span><div class="opt-grid" id="freq-types">${types.map(([v, l]) => `<label><input type="radio" name="ftype" value="${v}" ${f.type === v ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div></div>
       <div class="field" data-freq="days"><span>요일</span><div class="opt-grid">${[1, 2, 3, 4, 5, 6, 0].map((d) => `<label><input type="checkbox" name="fday" value="${d}" ${f.days.includes(d) ? 'checked' : ''}><span>${WD[d]}</span></label>`).join('')}</div></div>
       <label class="field" data-freq="interval week month"><span id="fn-label">횟수</span><input type="number" name="fn" min="1" max="31" value="${f.n}" inputmode="numeric"></label>
       <label class="field"><span>시작 날짜</span><input type="date" name="start" value="${esc(r.start || today())}"></label>
@@ -924,7 +924,7 @@
         if (!form.name.trim()) return false;
         const days = [...sheetForm.querySelectorAll('input[name=fday]:checked')].map((x) => Number(x.value));
         const type = form.ftype || 'daily';
-        if (type === 'days' && !days.length) { alert('요일을 하나 이상 골라 주세요.'); return false; }
+        if (type === 'days' && !days.length) { alert('요일을 하나 이상 선택하세요.'); return false; }
         const v = { name: form.name.trim(), when: form.when.trim(), cat: form.cat || '기본', start: form.start || today(), freq: { type, days, n: Math.max(1, Math.min(31, Number(form.fn) || 1)) } };
         if (isNew) db.routines.push(Object.assign({ id: uid() }, v)); else Object.assign(r, v);
       },
@@ -933,14 +933,14 @@
       const type = (sheetForm.querySelector('input[name=ftype]:checked') || {}).value || 'daily';
       sheetForm.querySelectorAll('[data-freq]').forEach((el) => { el.hidden = !el.dataset.freq.split(' ').includes(type); });
       const lab = document.getElementById('fn-label');
-      if (lab) lab.textContent = { interval: '며칠마다 할까요?', week: '일주일에 몇 번?', month: '한 달에 몇 번?' }[type] || '횟수';
+      if (lab) lab.textContent = { interval: '반복 간격(일)', week: '일주일에 몇 번?', month: '한 달에 몇 번?' }[type] || '횟수';
     };
     sheetForm.querySelectorAll('input[name=ftype]').forEach((el) => el.addEventListener('change', sync));
     sync();
   }
   function bagSheet(b) {
     const isNew = !b; b = b || { name: '' };
-    openSheet(isNew ? '챙길 것 추가' : '챙길 것 고치기', `
+    openSheet(isNew ? '준비물 추가' : '준비물 편집', `
       <label class="field"><span>이름</span><input name="name" value="${esc(b.name)}" required autocomplete="off"></label>`,
       (f) => {
         if (!f.name.trim()) return false;
@@ -955,15 +955,15 @@
     const field = isT ? 'todoCats' : 'categories';
     const arrs = () => (isT ? [db.todos] : [db.events, db.routines]);
     const isNew = i == null; const c = isNew ? { name: '', color: '#6576B8' } : catList(kind)[i];
-    openSheet(isNew ? (isT ? '할 일 카테고리 추가' : '일정 카테고리 추가') : '카테고리 고치기', `
+    openSheet(isNew ? (isT ? '할 일 카테고리 추가' : '일정 카테고리 추가') : '카테고리 편집', `
       <label class="field"><span>이름</span><input name="name" value="${esc(c.name)}" required autocomplete="off"></label>
       <label class="field"><span>색</span><input type="color" name="color" value="${okColor(c.color)}" style="padding:4px;height:46px"></label>
-      ${isNew ? '' : `<label class="field"><span>순서</span><select name="pos">${catList(kind).map((_, j) => `<option value="${j}" ${j === i ? 'selected' : ''}>${j + 1}번째${j === 0 ? ' (맨 앞)' : ''}</option>`).join('')}</select></label><p class="muted" style="margin:0;font-size:12.5px">맨 앞 카테고리는 다른 카테고리를 지울 때 그 안의 항목이 옮겨 가는 곳이에요.</p>`}`,
+      ${isNew ? '' : `<label class="field"><span>순서</span><select name="pos">${catList(kind).map((_, j) => `<option value="${j}" ${j === i ? 'selected' : ''}>${j + 1}번째${j === 0 ? ' (맨 앞)' : ''}</option>`).join('')}</select></label><p class="muted" style="margin:0;font-size:12.5px">카테고리를 삭제하면 그 안의 항목은 맨 앞 카테고리로 이동합니다.</p>`}`,
       (f) => {
         const name = f.name.trim(); if (!name) return false;
         if (!db[field] || !db[field].length) db[field] = (isT ? DEFAULT_TCATS : DEFAULT_CATS).map((x) => Object.assign({}, x));
         const list = db[field];
-        if (list.some((x, j) => x.name === name && j !== i)) { alert('같은 이름의 카테고리가 이미 있어요.'); return false; }
+        if (list.some((x, j) => x.name === name && j !== i)) { alert('같은 이름의 카테고리가 이미 있습니다.'); return false; }
         db.catRev = Date.now();
         if (isNew) { list.push({ name, color: okColor(f.color) }); return; }
         const old = list[i].name;
@@ -979,9 +979,9 @@
         for (const arr of arrs()) arr.forEach((x) => { if (x.cat === old) x.cat = to; });
       });
   }
-  // 가방 속 목록: 지우기는 바로, 이름 고치기·새로 넣기는 창을 닫을 때 한 번에 저장해요 (창은 계속 열려 있어요)
+  // 준비물 목록: 지우기는 바로, 이름 고치기·새로 넣기는 창을 닫을 때 한 번에 저장해요 (창은 계속 열려 있어요)
   const X_ICO = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
-  const bagLine = (b) => `<div class="sub-line" data-bid="${b ? b.id : ''}"><input value="${b ? esc(b.name) : ''}" placeholder="챙길 것" autocomplete="off" aria-label="챙길 것"><button type="button" class="icon-btn sub-x" data-act="bag-del" aria-label="${b ? esc(b.name) + ' ' : ''}빼기">${X_ICO}</button></div>`;
+  const bagLine = (b) => `<div class="sub-line" data-bid="${b ? b.id : ''}"><input value="${b ? esc(b.name) : ''}" placeholder="준비물" autocomplete="off" aria-label="준비물"><button type="button" class="icon-btn sub-x" data-act="bag-del" aria-label="${b ? esc(b.name) + ' ' : ''}삭제">${X_ICO}</button></div>`;
   function addBagLine(after) {
     const box = document.getElementById('bag-edit'); if (!box) return;
     const t = document.createElement('div'); t.innerHTML = bagLine(null); const line = t.firstChild;
@@ -990,9 +990,9 @@
   }
   function bagManage() {
     const d = ui.picked;
-    openSheet('가방 속 목록', `<p class="muted" style="margin:0">${esc(label(d))}에 챙길 것이에요. × 를 누르면 바로 빠져요.</p>
+    openSheet('준비물 목록', `<p class="muted" style="margin:0">${esc(label(d))}의 준비물입니다. ×를 누르면 바로 삭제됩니다.</p>
       <div class="subs-edit" id="bag-edit" data-date="${d}">${dayBag(d).map(bagLine).join('')}</div>
-      <button type="button" class="bag-item bag-add sub-add" data-act="bag-line">+ 챙길 것</button>`, () => {});
+      <button type="button" class="bag-item bag-add sub-add" data-act="bag-line">+ 추가</button>`, () => {});
     sheetCtx = { bag: d };
   }
   function applyBagEdits(d) {
@@ -1044,9 +1044,9 @@
       case 'wx-find': wxFind(); return;
       case 'wx-pick': setWx(el.dataset.name, el.dataset.lat, el.dataset.lon); return;
       case 'wx-here': {
-        if (!navigator.geolocation) { alert('이 기기에서는 위치를 쓸 수 없어요.'); return; }
+        if (!navigator.geolocation) { alert('이 기기에서는 위치를 사용할 수 없습니다.'); return; }
         el.disabled = true; el.textContent = '위치 확인 중…';
-        navigator.geolocation.getCurrentPosition((pos) => { const la = pos.coords.latitude.toFixed(4), lo = pos.coords.longitude.toFixed(4); wxPlaceName(la, lo).then((nm) => setWx(nm, la, lo)); }, () => { el.disabled = false; el.textContent = '지금 있는 곳으로 하기'; alert('위치를 쓸 수 없어요. 동네 이름으로 찾아 주세요.'); }, { timeout: 10000, maximumAge: 600000 });
+        navigator.geolocation.getCurrentPosition((pos) => { const la = pos.coords.latitude.toFixed(4), lo = pos.coords.longitude.toFixed(4); wxPlaceName(la, lo).then((nm) => setWx(nm, la, lo)); }, () => { el.disabled = false; el.textContent = '현재 위치 사용'; alert('위치를 사용할 수 없습니다. 지역 이름으로 검색하세요.'); }, { timeout: 10000, maximumAge: 600000 });
         return;
       }
       case 'notify-on': {
@@ -1056,41 +1056,41 @@
           if (perm !== 'granted') { render(); return; }
           prefs.notify = true; prefs.lastCheck = Date.now(); savePrefs();
           if (cloud().state === 'signedIn' && pushHealth && pushHealth.publicKey) {
-            try { await pushRegister(); toast('lune이 닫혀 있어도 알림이 와요'); } catch (e) { toast('지금은 lune이 열려 있을 때만 알림이 와요'); }
-          } else notify('lune 알림이 켜졌어요', '일정과 할 일 시간에 알려 드릴게요.', 'lune-on');
+            try { await pushRegister(); toast('lune이 닫혀 있어도 알림을 받습니다'); } catch (e) { toast('현재는 lune이 열려 있을 때만 알림을 받습니다'); }
+          } else notify('lune 알림이 켜졌습니다', '일정과 할 일 시간에 알림을 보냅니다.', 'lune-on');
           render();
         });
         return;
       }
-      case 'push-on': el.disabled = true; el.textContent = '연결하는 중…'; pushRegister().then(() => toast('lune이 닫혀 있어도 알림이 와요')).catch((e) => alert(e.message || '연결하지 못했어요.')).finally(render); return;
+      case 'push-on': el.disabled = true; el.textContent = '연결하는 중…'; pushRegister().then(() => toast('lune이 닫혀 있어도 알림을 받습니다')).catch((e) => alert(e.message || '연결하지 못했습니다.')).finally(render); return;
       case 'notify-off': {
         prefs.notify = false; const id = prefs.push && prefs.push.id; prefs.push = null; savePrefs();
         if (id) { pushCall('/disable', { id }).catch(() => {}); swReady().then((reg) => reg.pushManager.getSubscription()).then((sub) => sub && sub.unsubscribe()).catch(() => {}); }
         break;
       }
       case 'notify-test':
-        if (pushOn()) { pushCall('/test', { id: prefs.push.id }).then(() => toast('서버에서 알림을 보냈어요')).catch((e) => alert(e.message)); return; }
-        notify('lune 알림 확인', '알림이 이렇게 와요.', 'lune-test'); return;
+        if (pushOn()) { pushCall('/test', { id: prefs.push.id }).then(() => toast('서버에서 알림을 보냈습니다')).catch((e) => alert(e.message)); return; }
+        notify('lune 알림 확인', '알림은 이렇게 표시됩니다.', 'lune-test'); return;
       case 'date-clear': { const d = sheetForm.querySelector('input[name=date]'); if (d) d.value = ''; const due = sheetForm.querySelector('input[name=due]'); if (due && !due.value) { due.focus(); try { due.showPicker(); } catch (e) { /* 휴대폰은 눌러서 열어요 */ } } return; }
       case 'sub-add': addSubLine(); return;
       case 'sub-x': el.closest('.sub-line').remove(); return;
       case 'sub-toggle': { const x = find(db.todos); const sb = subs(x).find((k) => k.id === el.dataset.sid); if (!sb) return; const o = el.dataset.occ; if (o && isRep(x)) { x.subOn = Object.assign({}, x.subOn); const m = x.subOn[o] = Object.assign({}, x.subOn[o]); if (m[sb.id]) delete m[sb.id]; else m[sb.id] = true; } else sb.done = !sb.done; save(); break; }
       case 'occ-skip': { const x = sheetCtx && sheetCtx.item; const o = sheetCtx && sheetCtx.occ; if (!x || !o) return; x.skip = (x.skip || []).filter((d) => d !== o).concat(o); if (x.doneOn) delete x.doneOn[o]; save(); sheet.close(); break; }
       case 'todo-new': todoSheet(null, Number(el.dataset.quad)); return;
-      case 'todo-clear': if (!confirm('끝낸 일을 모두 지울까요?')) return; db.todos.filter((x) => x.done).forEach((x) => tomb(x.id)); db.todos = db.todos.filter((x) => !x.done); save(); break;
+      case 'todo-clear': if (!confirm('완료한 항목을 모두 삭제하시겠습니까?')) return; db.todos.filter((x) => x.done).forEach((x) => tomb(x.id)); db.todos = db.todos.filter((x) => !x.done); save(); break;
       case 'routine-tick': { const t = today(); const m = db.routineLog[t] = db.routineLog[t] || {}; m[id] = !m[id]; save(); break; }
       case 'routine-edit': routineSheet(find(db.routines)); return;
       case 'mood': { const d = ui.diaryDay; db.diary[d] = Object.assign(db.diary[d] || {}, readDiary(), { mood: el.dataset.mood }); save(); break; }
       case 'diary-open': saveDiary(); ui.diaryDay = el.dataset.date; window.scrollTo(0, 0); break;
       case 'diary-today': saveDiary(); ui.diaryDay = today(); break;
       case 'export': exportData(); return;
-      case 'photo-del': { const d = ui.diaryDay; if (!confirm('이 사진을 뺄까요?')) return; phGet(d).then((list) => { list.splice(Number(el.dataset.i), 1); return phPut(d, list); }).then(() => render()); return; }
+      case 'photo-del': { const d = ui.diaryDay; if (!confirm('이 사진을 삭제하시겠습니까?')) return; phGet(d).then((list) => { list.splice(Number(el.dataset.i), 1); return phPut(d, list); }).then(() => render()); return; }
       case 'photo-big': el.classList.toggle('big'); return;
       case 'cat-edit': catSheet(Number(el.dataset.i), el.dataset.kind); return;
       case 'cat-new': catSheet(null, el.dataset.kind); return;
       case 'skip-login': localStorage.setItem('lune:local', '1'); location.hash = '#today'; break;
       case 'go-login': localStorage.removeItem('lune:local'); location.hash = '#login'; break;
-      case 'logout': if (!confirm('로그아웃할까요? 이 기기의 기록은 남아요.')) return; localStorage.removeItem('lune:local'); cloud().signOut(); return;
+      case 'logout': if (!confirm('로그아웃하시겠습니까? 이 기기의 기록은 유지됩니다.')) return; localStorage.removeItem('lune:local'); cloud().signOut(); return;
       default: return;
     }
     render();
@@ -1149,7 +1149,7 @@
 
   // ---------- 사진 (기기에만 저장, 동기화하지 않아요) ----------
   function phDb() {
-    return new Promise((res, rej) => { const r = indexedDB.open('lune-photos', 1); r.onupgradeneeded = () => r.result.createObjectStore('days', { keyPath: 'date' }); r.onsuccess = () => res(r.result); r.onerror = () => rej(new Error('이 기기에서 사진 저장소를 열 수 없어요.')); });
+    return new Promise((res, rej) => { const r = indexedDB.open('lune-photos', 1); r.onupgradeneeded = () => r.result.createObjectStore('days', { keyPath: 'date' }); r.onsuccess = () => res(r.result); r.onerror = () => rej(new Error('이 기기에서 사진 저장소를 열 수 없습니다.')); });
   }
   async function phGet(date) {
     const x = await phDb();
@@ -1166,14 +1166,14 @@
     const d = box.dataset.date;
     phGet(d).then((list) => {
       if (box.dataset.date !== ui.diaryDay) return;
-      box.innerHTML = list.map((src, i) => `<div class="photo"><button type="button" class="photo-img" data-act="photo-big" aria-label="사진 크게 보기"><img src="${src}" alt=""></button><button type="button" class="photo-x" data-act="photo-del" data-i="${i}" aria-label="사진 빼기">×</button></div>`).join('');
+      box.innerHTML = list.map((src, i) => `<div class="photo"><button type="button" class="photo-img" data-act="photo-big" aria-label="사진 크게 보기"><img src="${src}" alt=""></button><button type="button" class="photo-x" data-act="photo-del" data-i="${i}" aria-label="사진 삭제">×</button></div>`).join('');
     }).catch(() => {});
   }
   function shrink(file) {
     return new Promise((res, rej) => {
       const url = URL.createObjectURL(file); const img = new Image();
       img.onload = () => { try { const k = Math.min(1, 1600 / Math.max(img.width, img.height)); const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); res(c.toDataURL('image/jpeg', 0.85)); } catch (e) { rej(e); } finally { URL.revokeObjectURL(url); } };
-      img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('읽을 수 없는 사진이에요.')); };
+      img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('읽을 수 없는 사진입니다.')); };
       img.src = url;
     });
   }
@@ -1181,7 +1181,7 @@
     const add = []; let bad = 0;
     for (const f of files) { try { add.push(await shrink(f)); } catch (e) { bad++; } }
     if (add.length) await phPut(date, (await phGet(date)).concat(add));
-    if (bad) alert('사진 ' + bad + '장은 열 수 없어서 빼고 넣었어요.');
+    if (bad) alert('사진 ' + bad + '장은 열 수 없어 제외했습니다.');
     render();
   }
   // 백업
@@ -1199,9 +1199,9 @@
     ev.target.files[0].text().then((txt) => {
       const d = JSON.parse(txt);
       if (!d || !Array.isArray(d.events)) throw new Error('bad');
-      if (!confirm('지금 기록을 백업 파일 내용으로 바꿀까요?')) return;
+      if (!confirm('현재 기록을 백업 파일 내용으로 바꾸시겠습니까?')) return;
       db = Object.assign(blank(), d); if (!(Array.isArray(d.todoCats) && d.todoCats.length)) { delete db.todoCats; splitCats(db); } migrateBag(db); save(); location.hash = '#today'; render();
-    }).catch(() => alert('이 파일은 불러올 수 없어요.'));
+    }).catch(() => alert('이 파일은 불러올 수 없습니다.'));
   });
 
   // 날짜가 바뀌면 다시 그리기
