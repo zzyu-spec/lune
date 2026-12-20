@@ -119,7 +119,7 @@
   const PEN = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>';
 
   // ---------- 화면 상태 ----------
-  const ui = { picked: today(), calMonth: today().slice(0, 7), calDay: today(), calSel: [], todoView: '매트릭스', todoDay: today(), diaryDay: today() };
+  const ui = { picked: today(), calMonth: today().slice(0, 7), calDay: today(), calSel: [], todoView: '날짜별', todoDay: today(), todoWeek: '', todoMonth: today().slice(0, 7), diaryDay: today() };
   const app = document.getElementById('app');
   const fab = document.getElementById('fab');
   const tab = () => (location.hash.replace('#', '') || 'today');
@@ -286,6 +286,12 @@
 
   // ---------- 투두 ----------
   const md = (d) => { const x = parse(d); return (x.getMonth() + 1) + '/' + x.getDate(); };
+  // 주간·월간 할 일: period 'week' (pk = 그 주 월요일) / 'month' (pk = YYYY-MM)
+  const isPer = (x) => x.period === 'week' || x.period === 'month';
+  const weekText = (ws) => md(ws) + '–' + md(addDays(ws, 6));
+  const monthText = (m) => m.slice(0, 4) + '년 ' + Number(m.slice(5, 7)) + '월';
+  const perText = (x) => (x.period === 'week' ? '주간 · ' + weekText(x.pk) : '월간 · ' + monthText(x.pk));
+  const addMonths = (m, n) => { const d = new Date(Number(m.slice(0, 4)), Number(m.slice(5, 7)) - 1 + n, 1); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); };
   const todoDay = (x) => x.date || x.due || '';
   const onDay = (x, d) => !isRep(x) && (x.date === d || (!x.date && x.due === d));
   const overdue = (x) => !x.done && !x.rep && !isRep(x) && todoDay(x) && todoDay(x) < today();
@@ -320,37 +326,43 @@
   function viewTodo() {
     const d = ui.todoDay;
     const items = dayTodos(d);
-    const quad = (qi) => {
-      const q = QUADS[qi]; const its = items.filter((x) => (x.quad || 0) === qi);
-      return `<div class="quad c-q${qi}">
-        <div class="row" style="align-items:flex-start"><div class="q-title">${q.title}</div><span class="q-left">${leftText(its)}</span></div>
-        <div>${its.map((x) => todoRow(x, d, true)).join('')}</div>
-        <button class="q-add" data-act="todo-new" data-quad="${qi}">+ 추가</button>
-      </div>`;
+    const navBtns = (act, mid, back) => `<div class="day-nav">
+        <button class="icon-btn" data-act="${act}" data-step="-1" aria-label="이전"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+        <div class="day-label">${mid}</div>
+        <button class="icon-btn" data-act="${act}" data-step="1" aria-label="다음"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+      </div>${back ? `<button class="link-btn back-today" data-act="${act}" data-step="0">${back}</button>` : ''}`;
+    const perCard = (title, period, pk) => {
+      const its = db.todos.filter((x) => x.period === period && x.pk === pk).sort((a, b) => a.done - b.done);
+      return `<div class="card slot"><div class="row" style="margin-bottom:4px"><h2>${title}</h2><span class="muted">${its.length ? its.filter((x) => x.done).length + '/' + its.length : ''}</span></div>
+        ${its.length ? its.map((x) => todoRow(x, '')).join('') : '<p class="muted" style="margin:4px 0">등록된 항목이 없습니다.</p>'}
+        <button class="q-add" data-act="todo-new" data-period="${period}" data-pk="${pk}">+ 추가</button></div>`;
     };
-    let body;
-    if (ui.todoView === '매트릭스') body = `
-      <div class="matrix">
-        <span></span><span class="axis">긴급함</span><span class="axis">긴급하지 않음</span>
-        <span class="axis v">중요함</span>${quad(0)}${quad(1)}
-        <span class="axis v">중요하지 않음</span>${quad(2)}${quad(3)}
-      </div>`;
-    else if (ui.todoView === '시간대') body = `
-      <div class="section">${SLOTS.map((s) => {
-        const its = items.filter((x) => slotOf(x) === s.name);
-        return `<div class="card slot">
-          <div class="slot-head"><span class="slot-ico"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${s.icon}"/></svg></span>
-          <div><b style="font-size:15px">${s.name}</b><div class="muted" style="font-size:12px">${s.range}</div></div><span class="muted" style="margin-left:auto">${leftText(its)}</span></div>
-          ${its.length ? its.map((x) => todoRow(x, d)).join('') : '<p class="muted" style="margin:4px 0">항목이 없습니다.</p>'}
-        </div>`;
-      }).join('')}</div>`;
+    const dayOnly = (k) => db.todos.filter((x) => onDay(x, k)).concat(repTodosOn(k)).sort((a, b) => (a.done - b.done) || (a.time || '99').localeCompare(b.time || '99'));
+    let body; let nav = '';
+    if (ui.todoView === '주간') {
+      const ws = ui.todoWeek || weekStart(today()); const cur = weekStart(today());
+      nav = navBtns('todo-week', weekText(ws) + (ws === cur ? ' · 이번 주' : ''), ws === cur ? '' : '이번 주로 이동');
+      body = `<div class="section">${perCard('주간 할 일', 'week', ws)}
+        <div class="card slot"><div class="row" style="margin-bottom:4px"><h2>요일별</h2></div>
+        ${[0, 1, 2, 3, 4, 5, 6].map((i) => { const k = addDays(ws, i); const its = dayOnly(k); return `<div class="wk-day${k === today() ? ' is-today' : ''}"><span class="wk-d">${WD[parse(k).getDay()]} ${parse(k).getDate()}</span><div class="wk-list">${its.length ? its.map((x) => todoRow(x, k, true)).join('') : '<span class="muted wk-none">없음</span>'}</div></div>`; }).join('')}
+        </div></div>`;
+    } else if (ui.todoView === '월간') {
+      const m = ui.todoMonth; const cur = today().slice(0, 7);
+      nav = navBtns('todo-month', monthText(m) + (m === cur ? ' · 이번 달' : ''), m === cur ? '' : '이번 달로 이동');
+      const first = m + '-01'; const weeks = [];
+      for (let w = weekStart(first); w.slice(0, 7) <= m; w = addDays(w, 7)) weeks.push(w);
+      body = `<div class="section">${perCard('월간 할 일', 'month', m)}
+        <div class="card slot"><div class="row" style="margin-bottom:4px"><h2>주차별</h2></div>
+        ${weeks.map((w) => { const its = db.todos.filter((x) => x.period === 'week' && x.pk === w).sort((a, b) => a.done - b.done); return `<div class="wk-day"><span class="wk-d">${weekText(w)}</span><div class="wk-list">${its.length ? its.map((x) => todoRow(x, '', true)).join('') : '<span class="muted wk-none">없음</span>'}</div></div>`; }).join('')}
+        </div></div>`;
+    }
     else {
       const t = today();
       const late = db.todos.filter(overdue);
       const dated = db.todos.filter((x) => !isRep(x) && todoDay(x) && todoDay(x) >= t);
       const days = [...new Set(dated.map(todoDay))].sort();
-      const none = db.todos.filter((x) => !isRep(x) && !todoDay(x) && !x.done);
-      const reps = db.todos.filter(isRep);
+      const none = db.todos.filter((x) => !isRep(x) && !isPer(x) && !todoDay(x) && !x.done);
+      const reps = db.todos.filter((x) => isRep(x) && !isPer(x));
       const group = (title, its) => its.length ? `<div class="card slot"><div class="row" style="margin-bottom:4px"><b style="font-size:15px">${title}</b><span class="muted">${leftText(its)}</span></div>${its.map((x) => todoRow(x, '')).join('')}</div>` : '';
       body = `<div class="section">
         ${group('밀린 할 일', late)}
@@ -360,15 +372,11 @@
         ${late.length || days.length || none.length || reps.length ? '' : '<p class="empty">등록된 할 일이 없습니다.</p>'}
       </div>`;
     }
-    const doneAny = db.todos.some((x) => x.done);
+    const doneAny = db.todos.some((x) => x.done && (ui.todoView !== '주간' || x.period === 'week') && (ui.todoView !== '월간' || x.period === 'month'));
     return `
       <header class="head"><div><h1>할 일</h1></div></header>
-      <div class="seg" style="grid-template-columns:repeat(3, minmax(0, 1fr))">${['매트릭스', '시간대', '날짜별'].map((n) => `<button data-act="todo-view" data-view="${n}" aria-pressed="${ui.todoView === n}">${n}</button>`).join('')}</div>
-      ${ui.todoView === '날짜별' ? '' : `<div class="day-nav">
-        <button class="icon-btn" data-act="todo-day" data-step="-1" aria-label="전날"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
-        ${dateJump('todoDay', d, 'day-label', true)}
-        <button class="icon-btn" data-act="todo-day" data-step="1" aria-label="다음 날"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
-      </div>${d !== today() ? '<button class="link-btn back-today" data-act="todo-day" data-step="0">오늘로 이동</button>' : ''}`}
+      <div class="seg" style="grid-template-columns:repeat(3, minmax(0, 1fr))">${['날짜별', '주간', '월간'].map((n) => `<button data-act="todo-view" data-view="${n}" aria-pressed="${ui.todoView === n}">${n}</button>`).join('')}</div>
+      ${nav}
       ${body}
       ${doneAny ? '<button class="link-btn" data-act="todo-clear" style="align-self:center">완료 항목 삭제</button>' : ''}`;
   }
@@ -713,7 +721,7 @@
       extra: has(e.title) ? '' : snip(e.memo) || snip(e.place) }))]);
     if (k === '전체' || k === '할 일') groups.push(['할 일', db.todos.filter((x) => has(x.title, x.memo, ...subs(x).map((sb) => sb.title))).sort((a, b) => (a.done - b.done) || near(todoDay(a)) - near(todoDay(b))).map((x) => ({
       act: `data-act="todo-edit" data-id="${x.id}"`, title: x.title, dot: 'c-t' + Math.max(0, tcats().findIndex((c) => c.name === x.cat)), done: x.done,
-      meta: [isRep(x) ? repText(x) : todoDay(x) ? label(todoDay(x)) : '날짜 없음', x.done ? '완료' : ''].filter(Boolean).join(' · '),
+      meta: [isPer(x) ? perText(x) : isRep(x) ? repText(x) : todoDay(x) ? label(todoDay(x)) : '날짜 없음', x.done ? '완료' : ''].filter(Boolean).join(' · '),
       extra: has(x.title) ? '' : snip(x.memo) || snip(subs(x).map((sb) => sb.title).join(', ')) }))]);
     if (k === '전체' || k === '루틴') groups.push(['루틴', db.routines.filter((r) => has(r.name, r.when)).map((r) => ({
       act: `data-act="routine-edit" data-id="${r.id}"`, title: r.name, dot: 'c-' + catKey(r.cat), meta: freqText(r) + (r.when ? ' · ' + r.when : ''), extra: '' }))]);
@@ -881,32 +889,32 @@
     let t = document.getElementById('toast'); if (!t) { t = document.createElement('div'); t.id = 'toast'; t.className = 'toast'; t.setAttribute('role', 'status'); document.body.appendChild(t); }
     t.innerHTML = html; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 2200);
   }
-  function todoSheet(x, quad, occ) {
-    const isNew = !x; x = x || { title: '', cat: tcats()[0].name, quad: quad || 0, slot: '오전', date: ui.todoDay, due: '' };
-    openSheet(isNew ? '할 일 추가' : '할 일 편집', `
+  function todoSheet(x, per, occ) {
+    const isNew = !x; x = x || (per ? { title: '', cat: tcats()[0].name, period: per.period, pk: per.pk, date: '', due: '' } : { title: '', cat: tcats()[0].name, date: ui.todoDay, due: '' });
+    const pp = isPer(x);
+    openSheet(isNew ? (pp ? (x.period === 'week' ? '주간 할 일 추가' : '월간 할 일 추가') : '할 일 추가') : '할 일 편집', `
       <label class="field"><span>할 일</span><input name="title" value="${esc(x.title)}" required autocomplete="off"></label>
-      <div class="field-row"><label class="field"><span>예정일</span><input type="date" name="date" value="${esc(x.date || '')}"></label><label class="field"><span>마감일</span><input type="date" name="due" value="${esc(x.due || '')}"></label></div>
+      ${pp ? `<div class="field"><span>기간</span><p class="per-text">${esc(perText(x))}</p></div>` : `<div class="field-row"><label class="field"><span>예정일</span><input type="date" name="date" value="${esc(x.date || '')}"></label><label class="field"><span>마감일</span><input type="date" name="due" value="${esc(x.due || '')}"></label></div>
       <button type="button" class="link-btn date-clear" data-act="date-clear">마감일만 설정</button>
-      <div class="field"><span>우선순위</span><div class="opt-grid">${QUADS.map((q, i) => `<label><input type="radio" name="quad" value="${i}" ${i === (x.quad || 0) ? 'checked' : ''}><span>${q.title}</span></label>`).join('')}</div></div>
-      <div class="field"><span>시간대</span><div class="opt-grid">${SLOTS.map((s) => `<label><input type="radio" name="slot" value="${s.name}" ${s.name === slotOf(x) ? 'checked' : ''}><span>${s.name}</span></label>`).join('')}</div></div>
-      <label class="field"><span>알림 시간</span><input type="time" name="time" value="${esc(x.time || '')}"></label>
+      <label class="field"><span>알림 시간</span><input type="time" name="time" value="${esc(x.time || '')}"></label>`}
       <div class="field"><span>하위 할 일</span><div class="subs-edit" id="subs-edit">${subs(x).map(subLine).join('')}</div><button type="button" class="bag-item bag-add sub-add" data-act="sub-add">+ 추가</button></div>
       <label class="field"><span>메모</span><textarea name="memo" rows="2" placeholder="메모 입력">${esc(x.memo || '')}</textarea></label>
-      ${repField(Object.assign({}, x, { date: x.date || ui.todoDay }))}
+      ${pp ? '' : repField(Object.assign({}, x, { date: x.date || ui.todoDay }))}
       <div class="field"><span>카테고리</span>${catOptions(x.cat, 't')}</div>
-      ${isNew ? '' : moveField(x, occ)}
-      ${skipBtn(x, occ, '할 일')}`,
+      ${isNew || pp ? '' : moveField(x, occ)}
+      ${pp ? '' : skipBtn(x, occ, '할 일')}`,
       (f) => {
         if (!f.title.trim()) return false;
-        const rep = readRep(f, f.date || ui.todoDay);
+        const rep = pp ? null : readRep(f, f.date || ui.todoDay);
         const old = new Map(subs(x).map((sb) => [sb.id, sb]));
         const ss = [...sheetForm.querySelectorAll('.sub-line')].map((el) => ({ id: el.dataset.sid, title: el.querySelector('input').value.trim() })).filter((sb) => sb.title).map((sb) => ({ id: sb.id, title: sb.title, done: !!(old.get(sb.id) || {}).done }));
-        const v = { title: f.title.trim(), date: f.date || (rep ? ui.todoDay : ''), due: rep ? '' : f.due || '', quad: Number(f.quad || 0), slot: f.slot || '오전', cat: f.cat || tcats()[0].name, repeat: rep, memo: (f.memo || '').trim(), subs: ss, time: f.time || '' };
+        const v = pp ? { title: f.title.trim(), date: '', due: '', cat: f.cat || tcats()[0].name, repeat: null, memo: (f.memo || '').trim(), subs: ss, time: '', period: x.period, pk: x.pk }
+          : { title: f.title.trim(), date: f.date || (rep ? ui.todoDay : ''), due: rep ? '' : f.due || '', cat: f.cat || tcats()[0].name, repeat: rep, memo: (f.memo || '').trim(), subs: ss, time: f.time || '' };
         if (isNew) db.todos.push(Object.assign({ id: uid(), done: false }, v)); else Object.assign(x, v);
         if (v.date && !(rep && occ)) ui.todoDay = v.date;
       },
       isNew ? null : () => { tomb(x.id); db.todos = db.todos.filter((t) => t.id !== x.id); }, isRep(x) ? '반복 할 일 전체를 삭제하시겠습니까?' : '');
-    sheetCtx = { item: x, occ }; repSync();
+    sheetCtx = { item: x, occ }; if (!pp) repSync();
   }
   function routineSheet(r) {
     const isNew = !r; r = r || { name: '', when: '', cat: '기본', start: today() };
@@ -1033,6 +1041,8 @@
       case 'cal-day': ui.calDay = el.dataset.date; break;
       case 'cal-cat': { const n = el.dataset.cat; if (n === '전체') ui.calSel = []; else { ui.calSel = ui.calSel.includes(n) ? ui.calSel.filter((x) => x !== n) : ui.calSel.concat(n); if (ui.calSel.length === cats().length) ui.calSel = []; } break; }
       case 'todo-view': ui.todoView = el.dataset.view; break;
+      case 'todo-week': { const st = Number(el.dataset.step); const cur = ui.todoWeek || weekStart(today()); ui.todoWeek = st === 0 ? weekStart(today()) : addDays(cur, st * 7); break; }
+      case 'todo-month': { const st = Number(el.dataset.step); ui.todoMonth = st === 0 ? today().slice(0, 7) : addMonths(ui.todoMonth, st); break; }
       case 'todo-day': { const st = Number(el.dataset.step); ui.todoDay = st === 0 ? today() : addDays(ui.todoDay, st); break; }
       case 'todo-toggle': { const x = find(db.todos); const o = el.dataset.occ; if (o && isRep(x)) { x.doneOn = Object.assign({}, x.doneOn); if (x.doneOn[o]) delete x.doneOn[o]; else x.doneOn[o] = true; } else x.done = !x.done; save(); break; }
       case 'todo-edit': todoSheet(find(db.todos), null, el.dataset.occ); return;
@@ -1076,7 +1086,7 @@
       case 'sub-x': el.closest('.sub-line').remove(); return;
       case 'sub-toggle': { const x = find(db.todos); const sb = subs(x).find((k) => k.id === el.dataset.sid); if (!sb) return; const o = el.dataset.occ; if (o && isRep(x)) { x.subOn = Object.assign({}, x.subOn); const m = x.subOn[o] = Object.assign({}, x.subOn[o]); if (m[sb.id]) delete m[sb.id]; else m[sb.id] = true; } else sb.done = !sb.done; save(); break; }
       case 'occ-skip': { const x = sheetCtx && sheetCtx.item; const o = sheetCtx && sheetCtx.occ; if (!x || !o) return; x.skip = (x.skip || []).filter((d) => d !== o).concat(o); if (x.doneOn) delete x.doneOn[o]; save(); sheet.close(); break; }
-      case 'todo-new': todoSheet(null, Number(el.dataset.quad)); return;
+      case 'todo-new': todoSheet(null, el.dataset.period ? { period: el.dataset.period, pk: el.dataset.pk } : null); return;
       case 'todo-clear': if (!confirm('완료한 항목을 모두 삭제하시겠습니까?')) return; db.todos.filter((x) => x.done).forEach((x) => tomb(x.id)); db.todos = db.todos.filter((x) => !x.done); save(); break;
       case 'routine-tick': { const t = today(); const m = db.routineLog[t] = db.routineLog[t] || {}; m[id] = !m[id]; save(); break; }
       case 'routine-edit': routineSheet(find(db.routines)); return;
@@ -1097,7 +1107,7 @@
   });
   fab.addEventListener('click', () => {
     const t = tab();
-    if (t === 'todo') todoSheet(); else if (t === 'routine') routineSheet(); else eventSheet(null, t === 'calendar' ? ui.calDay : ui.picked);
+    if (t === 'todo') todoSheet(null, ui.todoView === '주간' ? { period: 'week', pk: ui.todoWeek || weekStart(today()) } : ui.todoView === '월간' ? { period: 'month', pk: ui.todoMonth } : null); else if (t === 'routine') routineSheet(); else eventSheet(null, t === 'calendar' ? ui.calDay : ui.picked);
   });
 
   // 일기 저장

@@ -395,3 +395,14 @@ html, body, input, textarea, button, select { word-break: keep-all; overflow-wra
 .head .icon-btn svg { width: 18px; height: 18px; }
 .head-actions .icon-btn svg { width: 18px; height: 18px; }
 .head-actions .back-today { height: 34px; padding: 0 13px; font-size: 13px; border-radius: 17px; }
+
+/* 주간·월간 할 일 */
+.slot > .q-add { align-self: flex-start; border: none; background: transparent; color: var(--accent-text); font-size: 13px; padding: 6px 0 0; }
+.slot h2 { font-size: 15px; }
+.wk-day { display: flex; gap: 10px; padding: 4px 0; border-top: 1px solid var(--line); }
+.row + .wk-day { border-top: none; }
+.wk-d { width: 52px; flex-shrink: 0; font-size: 12.5px; color: var(--muted); padding-top: 10px; white-space: nowrap; }
+.wk-day.is-today .wk-d { color: var(--accent-text); font-weight: 700; }
+.wk-list { flex: 1; min-width: 0; }
+.wk-none { display: block; font-size: 12.5px; padding: 10px 0; }
+.per-text { margin: 0; font-size: 14px; padding: 4px 0; }
