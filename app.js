@@ -10,6 +10,8 @@
   const cats = () => (db.categories && db.categories.length ? db.categories : DEFAULT_CATS);
   const tcats = () => (db.todoCats && db.todoCats.length ? db.todoCats : DEFAULT_TCATS);
   const catKey = (n) => { const i = cats().findIndex((c) => c.name === n); return 'k' + (i < 0 ? 0 : i); };
+  const tcatKey = (n) => { const i = tcats().findIndex((c) => c.name === n); return 't' + (i < 0 ? 0 : i); };
+  const catLabel = (n) => { const t = String(n || '').replace(/[\p{Extended_Pictographic}\uFE0F\u200D]+/gu, '').replace(/\s+/g, ' ').trim(); return cn(t || n || ''); };
   const catList = (kind) => (kind === 't' ? tcats() : cats());
   const okColor = (c) => (/^#[0-9a-fA-F]{6}$/.test(c || '') ? c : '#7A7D92');
   function paintCats() {
@@ -315,7 +317,7 @@
   function todoRow(x, d, compact) {
     const ss = subs(x); const n = ss.filter((sb) => subDone(x, sb)).length;
     const list = ss.length && !compact ? `<div class="subs">${ss.map((sb) => { const on = subDone(x, sb); return `<button class="sub ${on ? 'on' : ''}" data-act="sub-toggle" data-id="${x.id}" data-sid="${sb.id}" data-occ="${x._occ || ''}" aria-pressed="${on}"><span class="sub-box">${on ? CHECK : ''}</span><span class="sub-t">${esc(sb.title)}</span></button>`; }).join('')}</div>` : '';
-    return `<div class="todo-wrap todo-row ${x.done ? 'done' : ''}"><button class="todo-tick" data-act="todo-toggle" data-id="${x.id}" data-occ="${x._occ || ''}" aria-pressed="${!!x.done}" aria-label="${esc(x.title)} ${x.done ? '완료 취소' : '완료'}"><span class="check">${CHECK}</span></button><div class="todo-main"><button class="txt" data-act="todo-edit" data-id="${x.id}" data-occ="${x._occ || ''}">${esc(x.title)}${ss.length && compact ? `<span class="sub-count">${n}/${ss.length}</span>` : ''}${memoLine(x.memo)}${todoMeta(x, d)}</button>${list}</div></div>`;
+    return `<div class="todo-wrap todo-row ${x.done ? 'done' : ''}"><button class="todo-tick" data-act="todo-toggle" data-id="${x.id}" data-occ="${x._occ || ''}" aria-pressed="${!!x.done}" aria-label="${esc(x.title)} ${x.done ? '완료 취소' : '완료'}"><span class="check">${CHECK}</span></button><div class="todo-main"><button class="txt" data-act="todo-edit" data-id="${x.id}" data-occ="${x._occ || ''}">${esc(x.title)}${ss.length && compact ? `<span class="sub-count">${n}/${ss.length}</span>` : ''}${memoLine(x.memo)}${todoMeta(x, d)}</button>${list}</div>${x.cat ? `<span class="chip todo-cat c-${tcatKey(x.cat)}">${esc(catLabel(x.cat))}</span>` : ''}</div>`;
   }
   const leftText = (xs) => { const n = xs.filter((x) => !x.done).length; return xs.length ? (n ? n + '개 남음' : '모두 완료') : ''; };
   function dayTodos(d) {
