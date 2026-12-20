@@ -1,6 +1,5 @@
 @font-face { font-family: 'Paperlogy'; src: url(fonts/Paperlogy-4Regular.ttf) format('truetype'); font-weight: 100 500; font-display: swap; }
 @font-face { font-family: 'Paperlogy'; src: url(fonts/Paperlogy-7Bold.ttf) format('truetype'); font-weight: 600 900; font-display: swap; }
-@font-face { font-family: 'Neujoh'; src: url(fonts/NeujohB.ttf) format('truetype'); font-weight: 100 900; font-display: swap; }
 
 /* 겨울 쿨 딥 · 라이트 */
 :root {
@@ -51,7 +50,7 @@ a { color: inherit; }
 }
 .head { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; }
 .head p { margin: 0; font-size: 13px; color: var(--muted); }
-.head h1 { margin: 4px 0 0; font-family: 'Neujoh', 'Paperlogy', sans-serif; font-weight: 700; font-size: 34px; line-height: 1.1; }
+.head h1 { margin: 4px 0 0; font-weight: 700; font-size: 34px; line-height: 1.1; }
 .head-actions { display: flex; gap: 8px; }
 h2 { margin: 0; font-size: 16px; font-weight: 700; }
 .row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
@@ -142,7 +141,7 @@ h2 { margin: 0; font-size: 16px; font-weight: 700; }
 .axis { font-size: 12px; font-weight: 700; color: var(--muted); text-align: center; }
 .axis.v { writing-mode: vertical-rl; text-orientation: upright; letter-spacing: 1px; align-self: center; justify-self: center; }
 .quad { background: var(--cbg); color: var(--ink); border-radius: 20px; padding: 12px; min-height: 210px; display: flex; flex-direction: column; gap: 6px; }
-.quad .q-title { font-family: 'Neujoh', 'Paperlogy', sans-serif; font-size: 24px; font-weight: 700; line-height: 1.1; color: var(--cfg); }
+.quad .q-title { font-size: 24px; font-weight: 700; line-height: 1.1; color: var(--cfg); }
 .quad .q-sub, .quad .q-left { font-size: 12px; color: var(--cfg); }
 .quad .q-add { margin-top: auto; align-self: flex-start; border: none; background: transparent; color: var(--cfg); font-size: 13px; padding: 6px 0; }
 .slot .slot-head { display: flex; gap: 10px; align-items: center; margin-bottom: 4px; }
@@ -151,7 +150,7 @@ h2 { margin: 0; font-size: 16px; font-weight: 700; }
 /* routine */
 .ring-card { display: flex; gap: 20px; align-items: center; }
 .ring { position: relative; width: 88px; height: 88px; flex-shrink: 0; }
-.ring b { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-family: 'Neujoh', 'Paperlogy', sans-serif; font-size: 24px; }
+.ring b { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 24px; }
 .routine { display: flex; flex-direction: column; gap: 10px; }
 .routine-top { display: flex; align-items: center; gap: 12px; }
 .routine-top .name { flex: 1; min-width: 0; text-align: left; background: none; border: none; padding: 0; }
@@ -173,12 +172,12 @@ h2 { margin: 0; font-size: 16px; font-weight: 700; }
 .mood[aria-pressed="true"] { border: 1.5px solid var(--ink); font-weight: 700; }
 .diary-card { display: flex; flex-direction: column; gap: 10px; }
 .diary-card label { font-size: 13px; color: var(--muted); }
-.diary-card input { border: none; outline: none; background: transparent; font-family: 'Neujoh', 'Paperlogy', sans-serif; font-size: 22px; padding: 0; }
+.diary-card input { border: none; outline: none; background: transparent; font-size: 22px; padding: 0; }
 .diary-card textarea { border: none; outline: none; resize: none; background: transparent; font-size: 15px; line-height: 1.75; min-height: 150px; padding: 0; overflow: hidden; }
 .diary-card hr { border: none; height: 1px; background: var(--soft); margin: 0; width: 100%; }
 .past { display: flex; gap: 14px; align-items: center; background: var(--surface); border-radius: 18px; padding: 14px 16px; border: none; width: 100%; text-align: left; box-shadow: var(--shadow); }
 .past .d { width: 44px; text-align: center; flex-shrink: 0; }
-.past .d b { display: block; font-family: 'Neujoh', 'Paperlogy', sans-serif; font-size: 24px; }
+.past .d b { display: block; font-size: 24px; }
 .past .d span { font-size: 12px; color: var(--muted); }
 .past .c { flex: 1; min-width: 0; }
 .past .c b { display: block; font-size: 14px; font-weight: 500; }
@@ -208,7 +207,7 @@ h2 { margin: 0; font-size: 16px; font-weight: 700; }
 .sheet::backdrop { background: rgba(10,10,20,0.45); }
 .sheet form { padding: 20px 24px calc(env(safe-area-inset-bottom) + 20px); display: flex; flex-direction: column; gap: 16px; }
 .sheet-head { display: flex; justify-content: space-between; align-items: center; }
-.sheet-head h2 { font-family: 'Neujoh', 'Paperlogy', sans-serif; font-size: 24px; }
+.sheet-head h2 { font-size: 24px; }
 .sheet-body { display: flex; flex-direction: column; gap: 14px; }
 .field { display: flex; flex-direction: column; gap: 6px; }
 .field > span { font-size: 13px; color: var(--muted); }
@@ -288,12 +287,11 @@ h2 { margin: 0; font-size: 16px; font-weight: 700; }
 .cell .spans:not(:has(.span-bar:not(.empty))) { display: none; }
 
 .pc { position: relative; }
-.head h1 .pc, .q-title .pc, .sheet-head h2 .pc, .ring b .pc, .past .d b .pc, .diary-card input .pc { top: var(--lift, 0); }
 /* 본문 자간 -0.07em (2026-12-19 혜준 님 선택). 느좋체 제목은 원래 자간, 숫자는 붙지 않게 조금만 줄여요 */
 body { letter-spacing: -0.07em; word-spacing: 0.2em; }
 .head h1, .q-title, .sheet-head h2, .ring b, .past .d b { word-spacing: 0; }
 button, input, textarea, select { letter-spacing: inherit; word-spacing: inherit; }
-.head h1, .q-title, .sheet-head h2, .ring b, .past .d b { letter-spacing: 0; }
+.head h1, .q-title, .sheet-head h2, .ring b, .past .d b { letter-spacing: -0.07em; font-weight: 700; }
 .day b, .cell .num, .event .time, .mini .t, .week-range, .muted, .todo-meta, .pct { letter-spacing: -0.02em; }
 /* 숫자만 SUIT (2026-12-19 혜준 님 요청). 0-9 . / : 만 바꾸고, 크기·줄 높이는 페이퍼로지 숫자에 맞춰요 */
 @font-face { font-family: 'SUITNum'; src: url(fonts/SUIT-Regular-num.woff) format('woff'); font-weight: 100 500; unicode-range: U+002E-003A; size-adjust: 108%; ascent-override: 90.5%; descent-override: 18.5%; line-gap-override: 0%; font-display: swap; }

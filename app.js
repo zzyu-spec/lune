@@ -322,7 +322,7 @@
     const quad = (qi) => {
       const q = QUADS[qi]; const its = items.filter((x) => (x.quad || 0) === qi);
       return `<div class="quad c-q${qi}">
-        <div class="row" style="align-items:flex-start"><div class="q-title">${q.title.replace(/i/g, '<span class="fat-i">i</span>')}</div><span class="q-left">${leftText(its)}</span></div>
+        <div class="row" style="align-items:flex-start"><div class="q-title">${q.title}</div><span class="q-left">${leftText(its)}</span></div>
         <div>${its.map((x) => todoRow(x, d, true)).join('')}</div>
         <button class="q-add" data-act="todo-new" data-quad="${qi}">+ 추가</button>
       </div>`;
