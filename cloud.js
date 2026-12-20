@@ -18,7 +18,8 @@ const fdb = sdk.initializeFirestore(fbApp, {});
 
 const cloud = {
   state: 'loading', email: '', sync: '', error: '',
-  signIn, signOut: doSignOut, syncNow: () => push()
+  signIn, signOut: doSignOut, syncNow: () => push(),
+  idToken: () => (auth.currentUser ? auth.currentUser.getIdToken() : Promise.reject(new Error('로그인이 필요해요.')))
 };
 window.luneCloud = cloud;
 const emit = () => window.dispatchEvent(new CustomEvent('lune-cloud'));
@@ -110,7 +111,7 @@ async function push() {
       tx.set(ref(), { revision: rev + 1, payload, updated_at: new Date().toISOString() });
       return { rev: rev + 1, data, merged: snap.exists() && snap.data().revision !== revision };
     });
-    setRev(result.rev);
+    setRev(result.rev); dirty = false;
     if (result.merged) app().replace(result.data, false);
     cloud.sync = '동기화됨';
   } catch (e) {
@@ -119,11 +120,33 @@ async function push() {
   pushing = false; emit();
   if (again) { again = false; push(); }
 }
+let dirty = false, lastResync = 0, hiddenAt = 0;
 window.addEventListener('lune-saved', () => {
   if (!auth.currentUser) return;
-  cloud.sync = '저장 중…';
-  clearTimeout(pushTimer); pushTimer = setTimeout(push, 1200);
+  dirty = true; cloud.sync = '저장 중…';
+  clearTimeout(pushTimer); pushTimer = setTimeout(() => { pushTimer = null; push(); }, 400);
 });
+// 홈 화면 앱은 뒤로 가면 멈춰요. 나갈 때는 바로 올리고, 돌아오면 서버에서 새로 받아요.
+async function resync() {
+  if (!auth.currentUser || Date.now() - lastResync < 2000) return;
+  lastResync = Date.now();
+  try {
+    const snap = await sdk.getDocFromServer(ref());
+    if (snap.exists()) {
+      const d = snap.data();
+      if (d.revision > revision) { app().replace(app().merge(JSON.parse(d.payload), app().get()), false); setRev(d.revision); }
+    }
+    if (hiddenAt && Date.now() - hiddenAt > 30000) listen();
+    hiddenAt = 0;
+    if (dirty) await push();
+    cloud.sync = '동기화됨'; emit();
+  } catch (e) { cloud.sync = message(e); emit(); }
+}
+function flush() { if (pushTimer) { clearTimeout(pushTimer); pushTimer = null; push(); } }
+document.addEventListener('visibilitychange', () => { if (document.hidden) { hiddenAt = Date.now(); flush(); } else resync(); });
+window.addEventListener('pagehide', flush);
+window.addEventListener('focus', resync);
+window.addEventListener('online', resync);
 
 // 하루결 키 이름 풀기 (카테고리 나누기에서 읽기만 해요)
 function decodeKeys(v) {

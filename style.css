@@ -371,3 +371,5 @@ body { font-family: 'SUITNum', 'Paperlogy', -apple-system, 'Apple SD Gothic Neo'
 .search-box input::-webkit-search-cancel-button { -webkit-appearance: none; }
 .s-row .dot { margin-top: 8px; }
 .sub-line input { border-radius: 14px; border: 1px solid var(--line); background: var(--bg); padding: 0 14px; font-size: 16px; min-width: 0; }
+.dday { color: var(--accent-text); font-weight: 600; }
+.date-clear { align-self: flex-start; font-size: 13px; margin-top: -6px; padding: 4px 0; }
