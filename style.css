@@ -374,3 +374,7 @@ body { font-family: 'SUITNum', 'Paperlogy', -apple-system, 'Apple SD Gothic Neo'
 .day-dots { display: flex; gap: 3px; height: 5px; align-items: center; justify-content: center; }
 .dot-more { font-size: 9px; line-height: 5px; color: var(--muted); font-weight: 700; }
 .day[aria-pressed="true"] .dot-more { color: inherit; }
+
+/* 한국어 줄바꿈은 단어 단위로 (글자 중간에서 안 끊기게) */
+html, body, input, textarea, button, select { word-break: keep-all; overflow-wrap: break-word; }
+.q-left { white-space: nowrap; flex-shrink: 0; align-self: center; margin-left: auto; padding-left: 6px; }
