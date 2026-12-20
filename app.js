@@ -739,7 +739,7 @@
     const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, { acceptNode: (n) => (/[:·–~\/-]/.test(n.nodeValue) && n.parentElement && !n.parentElement.closest('input, textarea, select, option, script, style, svg, .pc') ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT) });
     const list = []; while (w.nextNode()) list.push(w.currentNode);
     for (const n of list) {
-      const frag = document.createDocumentFragment();
+      const frag = document.createElement('span'); frag.className = 'pcw';
       n.nodeValue.split(/([:·–~\/-])/).forEach((part) => {
         if (!part) return;
         if (PUNCT[part]) { const sp = document.createElement('span'); sp.className = 'pc'; sp.style.setProperty('--lift', PUNCT[part]); sp.textContent = part; frag.appendChild(sp); } else frag.appendChild(document.createTextNode(part));

@@ -250,7 +250,7 @@ h2 { margin: 0; font-size: 16px; font-weight: 700; }
 
 /* 투두: 동그라미는 체크, 글자는 고치기 */
 .todo-wrap.todo-row { gap: 0; padding: 0; }
-.todo-tick { border: none; background: transparent; padding: 8px 9px 8px 0; min-width: 32px; min-height: 40px; display: flex; align-items: flex-start; justify-content: flex-start; }
+.todo-tick { border: none; background: transparent; padding: 8px 6px 8px 0; min-width: 23px; min-height: 40px; display: flex; align-items: flex-start; justify-content: flex-start; }
 .todo-row .txt { border: none; background: transparent; text-align: left; padding: 7px 0; color: inherit; font: inherit; font-size: 14px; }
 .todo-row.done .txt .todo-meta { text-decoration: none; }
 /* 공휴일 */
