@@ -716,7 +716,7 @@
     sheetDel.hidden = !del;
     sheet.showModal();
     const first = sheetBody.querySelector('input[type=text], input:not([type])');
-    if (first) setTimeout(() => first.focus(), 50);
+    if (first && !sheetBody.querySelector('#bag-edit')) setTimeout(() => first.focus(), 50);
   }
   sheetForm.addEventListener('submit', (ev) => {
     ev.preventDefault();
