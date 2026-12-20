@@ -1006,6 +1006,9 @@
       case 'export': exportData(); return;
       case 'photo-del': { const d = ui.diaryDay; if (!confirm('이 사진을 뺄까요?')) return; phGet(d).then((list) => { list.splice(Number(el.dataset.i), 1); return phPut(d, list); }).then(() => render()); return; }
       case 'photo-big': el.classList.toggle('big'); return;
+      case 'cat-edit': catSheet(Number(el.dataset.i), el.dataset.kind); return;
+      case 'cat-new': catSheet(null, el.dataset.kind); return;
+      case 'skip-login': localStorage.setItem('lune:local', '1'); location.hash = '#today'; break;
       case 'go-login': localStorage.removeItem('lune:local'); location.hash = '#login'; break;
       case 'logout': if (!confirm('로그아웃할까요? 이 기기의 기록은 남아요.')) return; localStorage.removeItem('lune:local'); cloud().signOut(); return;
       default: return;
