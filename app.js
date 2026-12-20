@@ -328,7 +328,7 @@
     const items = dayTodos(d);
     const navBtns = (act, mid, back) => `<div class="day-nav">
         <button class="icon-btn" data-act="${act}" data-step="-1" aria-label="이전"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
-        <div class="day-label">${mid}</div>
+        <div class="day-label per-label">${mid}</div>
         <button class="icon-btn" data-act="${act}" data-step="1" aria-label="다음"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
       </div>${back ? `<button class="link-btn back-today" data-act="${act}" data-step="0">${back}</button>` : ''}`;
     const perCard = (title, period, pk) => {
