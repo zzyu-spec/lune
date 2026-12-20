@@ -353,7 +353,7 @@
       for (let w = weekStart(first); w.slice(0, 7) <= m; w = addDays(w, 7)) weeks.push(w);
       body = `<div class="section">${perCard('월간 할 일', 'month', m)}
         <div class="card slot"><div class="row" style="margin-bottom:4px"><h2>주차별</h2></div>
-        ${weeks.map((w) => { const its = db.todos.filter((x) => x.period === 'week' && x.pk === w).sort((a, b) => a.done - b.done); return `<div class="wk-day"><span class="wk-d">${weekText(w)}</span><div class="wk-list">${its.length ? its.map((x) => todoRow(x, '', true)).join('') : '<span class="muted wk-none">없음</span>'}</div></div>`; }).join('')}
+        ${weeks.map((w) => { const its = db.todos.filter((x) => x.period === 'week' && x.pk === w).sort((a, b) => a.done - b.done); return `<div class="wk-day"><span class="wk-d wide">${weekText(w)}</span><div class="wk-list">${its.length ? its.map((x) => todoRow(x, '', true)).join('') : '<span class="muted wk-none">없음</span>'}</div></div>`; }).join('')}
         </div></div>`;
     }
     else {

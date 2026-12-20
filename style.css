@@ -407,3 +407,4 @@ html, body, input, textarea, button, select { word-break: keep-all; overflow-wra
 .wk-none { display: block; font-size: 12.5px; padding: 10px 0; }
 .per-text { margin: 0; font-size: 14px; padding: 4px 0; }
 .per-label { display: flex; align-items: center; justify-content: center; }
+.wk-d.wide { width: 86px; }
