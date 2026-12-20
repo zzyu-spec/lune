@@ -50,7 +50,7 @@ a { color: inherit; }
 }
 .head { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; }
 .head p { margin: 0; font-size: 13px; color: var(--muted); }
-.head h1 { margin: 4px 0 0; font-weight: 700; font-size: 34px; line-height: 1.1; }
+.head h1 { margin: 2px 0 0; font-weight: 700; font-size: 26px; line-height: 1.15; }
 .head-actions { display: flex; gap: 8px; }
 h2 { margin: 0; font-size: 16px; font-weight: 700; }
 .row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
@@ -382,7 +382,6 @@ html, body, input, textarea, button, select { word-break: keep-all; overflow-wra
 
 /* 설정은 한 화면에 더 많이 보이게 촘촘하게 */
 #app[data-view="settings"] { gap: 12px; }
-#app[data-view="settings"] .head h1 { font-size: 28px; }
 #app[data-view="settings"] .card.settings { padding: 14px 16px; border-radius: 18px; gap: 8px; }
 #app[data-view="settings"] h2 { font-size: 14.5px; }
 #app[data-view="settings"] .settings .muted { font-size: 12.5px; }
@@ -392,6 +391,7 @@ html, body, input, textarea, button, select { word-break: keep-all; overflow-wra
 
 /* 홈 위쪽 버튼 (오늘로·검색·설정) 조금 작게 */
 .head-actions { gap: 6px; align-items: center; }
-.head-actions .icon-btn { width: 38px; height: 38px; border-radius: 19px; }
+.head-actions .icon-btn, .head .icon-btn { width: 38px; height: 38px; border-radius: 19px; }
+.head .icon-btn svg { width: 18px; height: 18px; }
 .head-actions .icon-btn svg { width: 18px; height: 18px; }
 .head-actions .back-today { height: 34px; padding: 0 13px; font-size: 13px; border-radius: 17px; }
