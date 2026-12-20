@@ -608,7 +608,7 @@
     if (perm === 'none') body = '<p class="muted" style="margin:0">아이폰은 Safari 공유 버튼에서 홈 화면에 추가한 뒤, 홈 화면의 lune으로 열어야 알림을 켤 수 있어요.</p>';
     else if (perm === 'denied') body = '<p class="muted" style="margin:0">알림이 막혀 있어요. 아이폰 설정 → 알림 → lune에서 허용해 주세요.</p>';
     else if (prefs.notify && perm === 'granted') body = `
-        <p class="muted" style="margin:0">일정은 시작 전에, 시각을 정한 할 일·루틴은 그 시각에 알려요.</p>
+        <p class="muted" style="margin:0">일정은 시작 전에, 시간을 정한 할 일·루틴은 그 시간에 알려요.</p>
         <div class="field"><span>일정 알림</span><div class="pills">${[[0, '시작할 때'], [10, '10분 전'], [30, '30분 전'], [60, '1시간 전']].map(([m, l]) => `<button class="pill" data-act="notify-lead" data-min="${m}" aria-pressed="${(prefs.lead || 0) === m}">${l}</button>`).join('')}</div></div>
         <div class="field-row"><button class="btn ghost" data-act="notify-test">알림 확인</button><button class="btn ghost" data-act="notify-off">알림 끄기</button></div>`;
     else body = '<button class="btn primary" data-act="notify-on">알림 켜기</button>';
@@ -749,7 +749,7 @@
     const wd = r.days && r.days.length ? r.days : [parse(o.date || today()).getDay()];
     return `<div class="field"><span>반복</span><div class="opt-grid">${REP.map(([v, l]) => `<label><input type="radio" name="rtype" value="${v}" ${t === v ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div></div>
       <div class="field" data-rep="weekly"><span>요일</span><div class="opt-grid">${[1, 2, 3, 4, 5, 6, 0].map((d) => `<label><input type="checkbox" name="rday" value="${d}" ${wd.includes(d) ? 'checked' : ''}><span>${WD[d]}</span></label>`).join('')}</div></div>
-      <label class="field" data-rep="daily weekly monthly yearly"><span>반복 끝나는 날 (비워 두면 계속)</span><input type="date" name="runtil" value="${esc(r.until || '')}"></label>`;
+      <label class="field" data-rep="daily weekly monthly yearly"><span>반복 끝나는 날짜 (비워 두면 계속)</span><input type="date" name="runtil" value="${esc(r.until || '')}"></label>`;
   }
   function repSync() {
     const sync = () => { const t = (sheetForm.querySelector('input[name=rtype]:checked') || {}).value || ''; sheetForm.querySelectorAll('[data-rep]').forEach((el) => { el.hidden = !el.dataset.rep.split(' ').includes(t); }); };
@@ -768,7 +768,7 @@
     openSheet(isNew ? '일정 추가' : '일정 고치기', `
       <label class="field"><span>제목</span><input name="title" value="${esc(e.title)}" required autocomplete="off"></label>
       <div class="field-row"><label class="field"><span>시작 날짜</span><input type="date" name="date" value="${e.date}" required></label><label class="field"><span>끝 날짜</span><input type="date" name="endDate" value="${esc(isMulti(e) ? e.endDate : '')}"></label></div>
-      <div class="field-row"><label class="field"><span>시작</span><input type="time" name="start" value="${esc(e.start)}"></label><label class="field"><span>끝</span><input type="time" name="end" value="${esc(e.end)}"></label></div>
+      <div class="field-row"><label class="field"><span>시작 시간</span><input type="time" name="start" value="${esc(e.start)}"></label><label class="field"><span>끝 시간</span><input type="time" name="end" value="${esc(e.end)}"></label></div>
       <label class="field"><span>장소</span><input name="place" value="${esc(e.place)}" autocomplete="off"></label>
       <label class="field"><span>메모</span><textarea name="memo" rows="2" placeholder="준비할 것, 주소, 연락처 같은 걸 적어 두세요">${esc(e.memo || '')}</textarea></label>
       ${repField(e)}
@@ -820,10 +820,10 @@
     const isNew = !x; x = x || { title: '', cat: tcats()[0].name, quad: quad || 0, slot: '오전', date: ui.todoDay, due: '' };
     openSheet(isNew ? '할 일 추가' : '할 일 고치기', `
       <label class="field"><span>할 일</span><input name="title" value="${esc(x.title)}" required autocomplete="off"></label>
-      <div class="field-row"><label class="field"><span>할 날</span><input type="date" name="date" value="${esc(x.date || '')}"></label><label class="field"><span>마감</span><input type="date" name="due" value="${esc(x.due || '')}"></label></div>
+      <div class="field-row"><label class="field"><span>할 날짜</span><input type="date" name="date" value="${esc(x.date || '')}"></label><label class="field"><span>마감 날짜</span><input type="date" name="due" value="${esc(x.due || '')}"></label></div>
       <div class="field"><span>어디에 둘까요?</span><div class="opt-grid">${QUADS.map((q, i) => `<label><input type="radio" name="quad" value="${i}" ${i === (x.quad || 0) ? 'checked' : ''}><span>${q.title}</span></label>`).join('')}</div></div>
       <div class="field"><span>언제 할까요?</span><div class="opt-grid">${SLOTS.map((s) => `<label><input type="radio" name="slot" value="${s.name}" ${s.name === slotOf(x) ? 'checked' : ''}><span>${s.name}</span></label>`).join('')}</div></div>
-      <label class="field"><span>알림 시각 (정하면 그 시각에 알려요)</span><input type="time" name="time" value="${esc(x.time || '')}"></label>
+      <label class="field"><span>알림 시간 (정하면 그 시간에 알려요)</span><input type="time" name="time" value="${esc(x.time || '')}"></label>
       <div class="field"><span>작은 할 일</span><div class="subs-edit" id="subs-edit">${subs(x).map(subLine).join('')}</div><button type="button" class="bag-item bag-add sub-add" data-act="sub-add">+ 작은 할 일</button></div>
       <label class="field"><span>메모</span><textarea name="memo" rows="2" placeholder="필요한 내용을 적어 두세요">${esc(x.memo || '')}</textarea></label>
       ${repField(Object.assign({}, x, { date: x.date || ui.todoDay }))}
@@ -851,9 +851,9 @@
       <div class="field"><span>얼마나 자주</span><div class="opt-grid" id="freq-types">${types.map(([v, l]) => `<label><input type="radio" name="ftype" value="${v}" ${f.type === v ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div></div>
       <div class="field" data-freq="days"><span>요일</span><div class="opt-grid">${[1, 2, 3, 4, 5, 6, 0].map((d) => `<label><input type="checkbox" name="fday" value="${d}" ${f.days.includes(d) ? 'checked' : ''}><span>${WD[d]}</span></label>`).join('')}</div></div>
       <label class="field" data-freq="interval week month"><span id="fn-label">횟수</span><input type="number" name="fn" min="1" max="31" value="${f.n}" inputmode="numeric"></label>
-      <label class="field"><span>시작하는 날</span><input type="date" name="start" value="${esc(r.start || today())}"></label>
+      <label class="field"><span>시작 날짜</span><input type="date" name="start" value="${esc(r.start || today())}"></label>
       <label class="field"><span>메모 (예: 아침, 자기 전)</span><input name="when" value="${esc(r.when)}" autocomplete="off"></label>
-      <label class="field"><span>알림 시각</span><input type="time" name="at" value="${esc(r.at || '')}"></label>
+      <label class="field"><span>알림 시간</span><input type="time" name="at" value="${esc(r.at || '')}"></label>
       <div class="field"><span>카테고리</span>${catOptions(r.cat)}</div>`,
       (form) => {
         if (!form.name.trim()) return false;
@@ -984,7 +984,7 @@
       case 'notify-on': {
         if (!canNotify()) return;
         Notification.requestPermission().then((perm) => {
-          if (perm === 'granted') { prefs.notify = true; savePrefs(); notify('lune 알림이 켜졌어요', '일정·할 일·루틴 시각에 알려 드릴게요.', 'lune-on'); }
+          if (perm === 'granted') { prefs.notify = true; savePrefs(); notify('lune 알림이 켜졌어요', '일정·할 일·루틴 시간에 알려 드릴게요.', 'lune-on'); }
           render();
         });
         return;
