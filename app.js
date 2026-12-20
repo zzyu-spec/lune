@@ -558,9 +558,27 @@
       if (!list.length) { box.innerHTML = '<p class="muted" style="margin:0">찾지 못했어요. "조천읍", "성산리", "역삼1동"처럼 읍·면·동·리 이름이나 시·군·구 이름으로 적어 보세요.</p>'; return; }
       box.innerHTML = list.slice(0, 8).map((x) => `<button type="button" class="wx-pick" data-act="wx-pick" data-lat="${Number(x.lat).toFixed(4)}" data-lon="${Number(x.lon).toFixed(4)}" data-name="${esc(x.name)}"><b>${esc(x.name)}</b><span>${esc(x.area)}</span></button>`).join('');
     };
-    const osm = () => fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&countrycodes=kr&accept-language=ko&limit=8&q=' + encodeURIComponent(q))
+    const osmQ = (text) => fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&countrycodes=kr&accept-language=ko&limit=10&q=' + encodeURIComponent(text))
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error('osm'))))
-      .then((d) => (Array.isArray(d) ? d : []).filter((x) => x.lat && x.lon).map((x) => ({ name: x.name || String(x.display_name || '').split(',')[0], area: wxArea(x.display_name), lat: x.lat, lon: x.lon })));
+      .then((d) => (Array.isArray(d) ? d : []).filter((x) => x.lat && x.lon).map((x) => ({ name: x.name || String(x.display_name || '').split(',')[0], area: wxArea(x.display_name), full: String(x.display_name || ''), lat: x.lat, lon: x.lon })));
+    // "용인시 차인구 모현읍"처럼 한 글자가 틀려도 찾게: 통째로 안 되면 낱말 하나씩(작은 지역부터) 찾고, 나머지 낱말과 비슷한 곳을 위로 올려요
+    const stem = (w) => w.replace(/(특별자치도|특별자치시|특별시|광역시|도|시|군|구|읍|면|동|리|가)$/, '') || w;
+    const near = (a, b) => { if (a === b) return true; if (a.length !== b.length) return a.includes(b) || b.includes(a); let d = 0; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) d++; return d <= 1; };
+    const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
+    const osm = async () => {
+      let list = await osmQ(q);
+      const words = q.split(/[\s,]+/).filter(Boolean);
+      if (list.length || words.length < 2) return list;
+      for (let i = words.length - 1; i >= 0 && !list.length; i--) {
+        await wait(1100);
+        const others = words.filter((_, j) => j !== i).map(stem);
+        list = (await osmQ(words[i])).map((x) => {
+          const parts = x.full.split(',').map((v) => stem(v.trim()));
+          return Object.assign(x, { score: others.filter((o) => parts.some((pt) => near(pt, o))).length });
+        }).sort((a, b) => b.score - a.score);
+      }
+      return list;
+    };
     const om = () => fetch('https://geocoding-api.open-meteo.com/v1/search?count=8&language=ko&name=' + encodeURIComponent(q)).then((r) => r.json())
       .then((d) => (d.results || []).map((x) => ({ name: /[가-힣]/.test(x.name) ? x.name : q, area: [x.admin1, x.admin2].filter((v) => v && /[가-힣]/.test(v)).join(' ') || x.country || '', lat: x.latitude, lon: x.longitude })));
     osm().catch(() => []).then((list) => (list.length ? list : om().catch(() => null))).then((list) => {
