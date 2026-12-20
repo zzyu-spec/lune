@@ -497,10 +497,12 @@
       <div class="card settings">
         <div class="row"><h2>일정 카테고리</h2><span class="muted">일정·루틴</span></div>
         <div class="bag">${cats().map((c, i) => `<button class="pill c-k${i}" data-act="cat-edit" data-kind="k" data-i="${i}"><span class="dot"></span>${esc(cn(c.name))}</button>`).join('')}<button class="bag-item bag-add" data-act="cat-new" data-kind="k">+ 추가</button></div>
+        <p class="cat-hint">길게 누른 뒤 끌어서 순서 변경</p>
       </div>
       <div class="card settings">
         <div class="row"><h2>할 일 카테고리</h2><span class="muted">투두</span></div>
         <div class="bag">${tcats().map((c, i) => `<button class="pill c-t${i}" data-act="cat-edit" data-kind="t" data-i="${i}"><span class="dot"></span>${esc(cn(c.name))}</button>`).join('')}<button class="bag-item bag-add" data-act="cat-new" data-kind="t">+ 추가</button></div>
+        <p class="cat-hint">길게 누른 뒤 끌어서 순서 변경</p>
       </div>
       ${notifyCard()}
       <div class="card settings">
@@ -966,7 +968,7 @@
     openSheet(isNew ? (isT ? '할 일 카테고리 추가' : '일정 카테고리 추가') : '카테고리 편집', `
       <label class="field"><span>이름</span><input name="name" value="${esc(c.name)}" required autocomplete="off"></label>
       <label class="field"><span>색</span><input type="color" name="color" value="${okColor(c.color)}" style="padding:4px;height:46px"></label>
-      ${isNew ? '' : `<label class="field"><span>순서</span><select name="pos">${catList(kind).map((_, j) => `<option value="${j}" ${j === i ? 'selected' : ''}>${j + 1}번째${j === 0 ? ' (맨 앞)' : ''}</option>`).join('')}</select></label><p class="muted" style="margin:0;font-size:12.5px">카테고리를 삭제하면 그 안의 항목은 맨 앞 카테고리로 이동합니다.</p>`}`,
+`,
       (f) => {
         const name = f.name.trim(); if (!name) return false;
         if (!db[field] || !db[field].length) db[field] = (isT ? DEFAULT_TCATS : DEFAULT_CATS).map((x) => Object.assign({}, x));
@@ -1016,6 +1018,53 @@
   sheet.addEventListener('close', () => { if (sheetCtx && sheetCtx.bag) { const d = sheetCtx.bag; applyBagEdits(d); sheetCtx = null; render(); } });
 
   // ---------- 누르기 ----------
+  // 카테고리 순서: 설정에서 길게 누른 뒤 끌어서 옮겨요 (짧게 누르면 편집 창)
+  const drag = { el: null, timer: 0, x: 0, y: 0, on: false, eat: false };
+  const dragEnd = (ok) => {
+    clearTimeout(drag.timer);
+    const el = drag.el; drag.el = null;
+    if (!drag.on || !el) { drag.on = false; return; }
+    drag.on = false; drag.eat = true; setTimeout(() => { drag.eat = false; }, 400);
+    el.classList.remove('dragging'); document.body.classList.remove('cat-dragging');
+    if (!ok) { render(); return; }
+    const kind = el.dataset.kind; const isT = kind === 't'; const field = isT ? 'todoCats' : 'categories';
+    const box = el.parentElement;
+    const order = [...box.querySelectorAll('[data-act="cat-edit"]')].map((b) => Number(b.dataset.i));
+    if (order.every((v, i) => v === i)) { render(); return; }
+    if (!db[field] || !db[field].length) db[field] = (isT ? DEFAULT_TCATS : DEFAULT_CATS).map((x) => Object.assign({}, x));
+    const list = catList(kind);
+    db[field] = order.map((i) => Object.assign({}, list[i]));
+    db.catRev = Date.now(); save(); render();
+  };
+  document.addEventListener('pointerdown', (ev) => {
+    const el = ev.target.closest && ev.target.closest('#app [data-act="cat-edit"]');
+    if (!el || ev.button > 0) return;
+    drag.el = el; drag.x = ev.clientX; drag.y = ev.clientY; drag.on = false;
+    clearTimeout(drag.timer);
+    drag.timer = setTimeout(() => {
+      if (drag.el !== el) return;
+      drag.on = true; el.classList.add('dragging'); document.body.classList.add('cat-dragging');
+      if (navigator.vibrate) try { navigator.vibrate(10); } catch (e) { /* 진동 없음 */ }
+    }, 350);
+  });
+  document.addEventListener('pointermove', (ev) => {
+    if (!drag.el) return;
+    if (!drag.on) { if (Math.abs(ev.clientX - drag.x) > 8 || Math.abs(ev.clientY - drag.y) > 8) { clearTimeout(drag.timer); drag.el = null; } return; }
+    ev.preventDefault();
+    const el = drag.el; const box = el.parentElement;
+    const over = document.elementFromPoint(ev.clientX, ev.clientY);
+    const tgt = over && over.closest && over.closest('[data-act="cat-edit"]');
+    if (!tgt || tgt === el || tgt.parentElement !== box) return;
+    const r = tgt.getBoundingClientRect();
+    const after = ev.clientY > r.bottom ? true : ev.clientY < r.top ? false : ev.clientX > r.left + r.width / 2;
+    box.insertBefore(el, after ? tgt.nextSibling : tgt);
+  }, { passive: false });
+  document.addEventListener('touchmove', (ev) => { if (drag.on) ev.preventDefault(); }, { passive: false });
+  document.addEventListener('pointerup', () => dragEnd(true));
+  document.addEventListener('pointercancel', () => dragEnd(drag.on));
+  document.addEventListener('contextmenu', (ev) => { if (ev.target.closest && ev.target.closest('[data-act="cat-edit"]')) ev.preventDefault(); });
+  document.addEventListener('click', (ev) => { if (drag.eat) { ev.stopPropagation(); ev.preventDefault(); drag.eat = false; } }, true);
+
   document.addEventListener('click', (ev) => {
     const jump = ev.target.closest('input[data-jump], input[data-move]');
     if (jump) { try { if (jump.showPicker) jump.showPicker(); } catch (e) { /* 휴대폰은 바로 열려요 */ } return; }
