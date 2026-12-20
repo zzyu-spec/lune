@@ -114,6 +114,7 @@
 
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const REP_ICO = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3l3 3-3 3"/><path d="M4 12V10a4 4 0 0 1 4-4h12"/><path d="M7 21l-3-3 3-3"/><path d="M20 12v2a4 4 0 0 1-4 4H4"/></svg>';
+  const cn = (n) => String(n == null ? '' : n).replace(/\s*([/·])\s*/g, '$1');
   const CHECK = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
   const PEN = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>';
 
@@ -182,7 +183,7 @@
     return `
       <header class="head">
         <div>${dateJump('picked', sel, 'head-date', true)}<h1>${rel(sel) || shortDate(sel)}</h1></div>
-        <div class="head-actions">${sel !== t ? '<button class="btn ghost back-today" data-act="pick" data-date="' + t + '" style="height:40px">오늘로</button>' : ''}<a class="icon-btn" href="#search" aria-label="검색"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></a><a class="icon-btn" href="#settings" aria-label="설정"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></a></div>
+        <div class="head-actions">${sel !== t ? '<button class="btn ghost back-today" data-act="pick" data-date="' + t + '">오늘로</button>' : ''}<a class="icon-btn" href="#search" aria-label="검색"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg></a><a class="icon-btn" href="#settings" aria-label="설정"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></a></div>
       </header>
       <div class="week-nav">
       <button class="icon-btn week-step" data-act="week" data-step="-1" aria-label="지난주"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
@@ -217,7 +218,7 @@
       <div class="time"><b>${esc(isMulti(e) ? '여러 날' : e.start || '종일')}</b><span>${esc(isMulti(e) ? '' : e.end || '')}</span></div>
       <div class="bar"></div>
       <div class="body"><div class="title">${esc(e.title)}</div>${memoLine(e.memo)}
-        <div class="meta"><span class="chip c-${catKey(e.cat)}">${esc(e.cat)}</span>${isMulti(e) ? `<span>${esc(spanText(e))}</span>` : ''}${isRep(e) ? `<span>${esc(repText(e))}</span>` : ''}${e.place ? `<span>${esc(e.place)}</span>` : ''}</div></div>
+        <div class="meta"><span class="chip c-${catKey(e.cat)}">${esc(cn(e.cat))}</span>${isMulti(e) ? `<span>${esc(spanText(e))}</span>` : ''}${isRep(e) ? `<span>${esc(repText(e))}</span>` : ''}${e.place ? `<span>${esc(e.place)}</span>` : ''}</div></div>
     </button>`;
   }
 
@@ -270,7 +271,7 @@
         </div>
       </header>
       <div class="pills">
-        ${['전체', ...cats().map((c) => c.name)].map((n) => `<button class="pill ${n === '전체' ? '' : 'c-' + catKey(n)}" data-act="cal-cat" data-cat="${esc(n)}" aria-pressed="${n === '전체' ? !ui.calSel.length : ui.calSel.includes(n)}">${n === '전체' ? '' : '<span class="dot"></span>'}${esc(n)}</button>`).join('')}
+        ${['전체', ...cats().map((c) => c.name)].map((n) => `<button class="pill ${n === '전체' ? '' : 'c-' + catKey(n)}" data-act="cal-cat" data-cat="${esc(n)}" aria-pressed="${n === '전체' ? !ui.calSel.length : ui.calSel.includes(n)}">${n === '전체' ? '' : '<span class="dot"></span>'}${esc(cn(n))}</button>`).join('')}
       </div>
       <div class="cal">
         <div class="cal-head"><span class="sun">일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span class="sat">토</span></div>
@@ -279,7 +280,7 @@
       <section class="section">
         <h2>${esc(label(ui.calDay))}${rel(ui.calDay) ? ' · ' + rel(ui.calDay) : ''}</h2>
         ${HOLIDAYS[ui.calDay] ? `<p class="hol-line">${esc(HOLIDAYS[ui.calDay])}</p>` : ''}
-        ${list.length ? list.map((e) => `<button class="mini" data-act="event-edit" data-id="${e.id}" data-occ="${e._occ || ''}"><span class="dot c-${catKey(e.cat)}"></span><span class="t">${esc(isMulti(e) ? spanText(e) : e.start ? e.start + (e.end ? ' – ' + e.end : '') : '종일')}</span><span class="n">${esc(e.title)}</span><span class="chip c-${catKey(e.cat)}">${esc(e.cat)}</span></button>`).join('') : '<p class="empty">이날은 일정이 없어요.</p>'}
+        ${list.length ? list.map((e) => `<button class="mini" data-act="event-edit" data-id="${e.id}" data-occ="${e._occ || ''}"><span class="dot c-${catKey(e.cat)}"></span><span class="t">${esc(isMulti(e) ? spanText(e) : e.start ? e.start + (e.end ? ' – ' + e.end : '') : '종일')}</span><span class="n">${esc(e.title)}</span><span class="chip c-${catKey(e.cat)}">${esc(cn(e.cat))}</span></button>`).join('') : '<p class="empty">이날은 일정이 없어요.</p>'}
       </section>`;
   }
 
@@ -440,7 +441,7 @@
     const moodColor = (n) => (MOODS.find((m) => m[0] === n) || [, 'transparent'])[1];
     return `
       <header class="head"><div>${dateJump('diaryDay', d, 'head-date')}<h1>일기</h1></div>
-        ${d !== today() ? '<div class="head-actions"><button class="btn ghost" data-act="diary-today" style="height:40px">오늘로</button></div>' : ''}</header>
+        ${d !== today() ? '<div class="head-actions"><button class="btn ghost" data-act="diary-today">오늘로</button></div>' : ''}</header>
       <div class="section">
         <p class="muted" style="margin:0">오늘 기분은 어땠어요?</p>
         <div class="moods">${MOODS.map(([n, col]) => `<button class="mood" data-act="mood" data-mood="${n}" aria-pressed="${e.mood === n}"><i style="background:${col}"></i>${n}</button>`).join('')}</div>
@@ -487,11 +488,11 @@
       <div class="card settings">${acct}</div>
       <div class="card settings">
         <div class="row"><h2>일정 카테고리</h2><span class="muted">일정·루틴</span></div>
-        <div class="bag">${cats().map((c, i) => `<button class="pill c-k${i}" data-act="cat-edit" data-kind="k" data-i="${i}"><span class="dot"></span>${esc(c.name)}</button>`).join('')}<button class="bag-item bag-add" data-act="cat-new" data-kind="k">+ 카테고리</button></div>
+        <div class="bag">${cats().map((c, i) => `<button class="pill c-k${i}" data-act="cat-edit" data-kind="k" data-i="${i}"><span class="dot"></span>${esc(cn(c.name))}</button>`).join('')}<button class="bag-item bag-add" data-act="cat-new" data-kind="k">+ 카테고리</button></div>
       </div>
       <div class="card settings">
         <div class="row"><h2>할 일 카테고리</h2><span class="muted">투두</span></div>
-        <div class="bag">${tcats().map((c, i) => `<button class="pill c-t${i}" data-act="cat-edit" data-kind="t" data-i="${i}"><span class="dot"></span>${esc(c.name)}</button>`).join('')}<button class="bag-item bag-add" data-act="cat-new" data-kind="t">+ 카테고리</button></div>
+        <div class="bag">${tcats().map((c, i) => `<button class="pill c-t${i}" data-act="cat-edit" data-kind="t" data-i="${i}"><span class="dot"></span>${esc(cn(c.name))}</button>`).join('')}<button class="bag-item bag-add" data-act="cat-new" data-kind="t">+ 카테고리</button></div>
       </div>
       ${notifyCard()}
       <div class="card settings">
@@ -751,7 +752,7 @@
     if (cloud().state === 'signedOut' && !localStorage.getItem('lune:local') && t !== 'login') t = 'login';
     if (t === 'login' && cloud().state === 'signedIn') t = 'today';
     paintCats();
-    app.innerHTML = VIEWS[t]();
+    app.dataset.view = t; app.innerHTML = VIEWS[t]();
     document.querySelectorAll('.tabbar a').forEach((a) => { if (a.dataset.tab === t) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
     fab.hidden = !['today', 'calendar', 'todo', 'routine'].includes(t);
     fab.setAttribute('aria-label', { today: '일정 추가', calendar: '일정 추가', todo: '할 일 추가', routine: '루틴 추가' }[t] || '추가하기');
@@ -770,7 +771,7 @@
   const sheetBody = document.getElementById('sheet-body');
   const sheetDel = document.getElementById('sheet-delete');
   let onSave = null, onDelete = null, delMsg = '삭제할까요?', sheetCtx = null;
-  const catOptions = (sel, kind = 'k') => `<div class="opt-grid" role="radiogroup" aria-label="카테고리">${catList(kind).map((c, i) => `<label class="c-${kind}${i}"><input type="radio" name="cat" value="${c.name}" ${c.name === sel ? 'checked' : ''}><span><span class="dot"></span>${c.name}</span></label>`).join('')}</div>`;
+  const catOptions = (sel, kind = 'k') => `<div class="opt-grid" role="radiogroup" aria-label="카테고리">${catList(kind).map((c, i) => `<label class="c-${kind}${i}"><input type="radio" name="cat" value="${c.name}" ${c.name === sel ? 'checked' : ''}><span><span class="dot"></span>${esc(cn(c.name))}</span></label>`).join('')}</div>`;
   function openSheet(title, html, save, del, msg) {
     delMsg = msg || '삭제할까요?';
     document.getElementById('sheet-title').textContent = title;
@@ -956,7 +957,8 @@
     const isNew = i == null; const c = isNew ? { name: '', color: '#6576B8' } : catList(kind)[i];
     openSheet(isNew ? (isT ? '할 일 카테고리 추가' : '일정 카테고리 추가') : '카테고리 고치기', `
       <label class="field"><span>이름</span><input name="name" value="${esc(c.name)}" required autocomplete="off"></label>
-      <label class="field"><span>색</span><input type="color" name="color" value="${okColor(c.color)}" style="padding:4px;height:46px"></label>`,
+      <label class="field"><span>색</span><input type="color" name="color" value="${okColor(c.color)}" style="padding:4px;height:46px"></label>
+      ${isNew ? '' : `<label class="field"><span>순서</span><select name="pos">${catList(kind).map((_, j) => `<option value="${j}" ${j === i ? 'selected' : ''}>${j + 1}번째${j === 0 ? ' (맨 앞)' : ''}</option>`).join('')}</select></label><p class="muted" style="margin:0;font-size:12.5px">맨 앞 카테고리는 다른 카테고리를 지울 때 그 안의 항목이 옮겨 가는 곳이에요.</p>`}`,
       (f) => {
         const name = f.name.trim(); if (!name) return false;
         if (!db[field] || !db[field].length) db[field] = (isT ? DEFAULT_TCATS : DEFAULT_CATS).map((x) => Object.assign({}, x));
@@ -967,6 +969,8 @@
         const old = list[i].name;
         list[i] = { name, color: okColor(f.color) };
         if (old !== name) for (const arr of arrs()) arr.forEach((x) => { if (x.cat === old) x.cat = name; });
+        const to = Math.max(0, Math.min(list.length - 1, Number(f.pos)));
+        if (Number.isFinite(to) && to !== i) { const [m] = list.splice(i, 1); list.splice(to, 0, m); }
       },
       isNew || catList(kind).length <= 1 ? null : () => {
         db.catRev = Date.now();
