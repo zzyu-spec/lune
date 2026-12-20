@@ -540,24 +540,40 @@
   function wxSheet() {
     openSheet('날씨 지역', `
       <p class="muted" style="margin:0">지금 지역: ${esc(prefs.wx.name)}</p>
-      <div class="wx-find"><input id="wx-q" placeholder="동네 이름 (예: 역삼동, 수원)" autocomplete="off" aria-label="동네 이름" enterkeyhint="search"><button type="button" class="btn ghost" data-act="wx-find">찾기</button></div>
+      <div class="wx-find"><input id="wx-q" placeholder="읍·면·동·리 (예: 조천읍, 역삼1동)" autocomplete="off" aria-label="동네 이름" enterkeyhint="search"><button type="button" class="btn ghost" data-act="wx-find">찾기</button></div>
       <div id="wx-results" class="wx-results"></div>
       <button type="button" class="btn ghost" data-act="wx-here">지금 있는 곳으로 하기</button>
-      <label class="check-line"><input type="checkbox" name="wxoff" ${prefs.wxOff ? 'checked' : ''}><span>홈에서 날씨 숨기기</span></label>`,
+      <label class="check-line"><input type="checkbox" name="wxoff" ${prefs.wxOff ? 'checked' : ''}><span>홈에서 날씨 숨기기</span></label>
+      <p class="muted small-note">지역 찾기 © OpenStreetMap · 날씨 Open-Meteo</p>`,
       (f) => { prefs.wxOff = !!f.wxoff; savePrefs(); });
   }
+  // 동네 찾기: OpenStreetMap(Nominatim)으로 읍·면·동·리까지 찾고, 안 되면 Open-Meteo로 한 번 더 찾아요. 누를 때만 찾아요(1초에 한 번).
+  let wxLastFind = 0;
+  const wxArea = (display) => String(display || '').split(',').map((v) => v.trim()).filter((v) => v && v !== '대한민국' && !/^\d[\d-]*$/.test(v)).slice(1).reverse().join(' ');
   function wxFind() {
-    const q = (document.getElementById('wx-q') || {}).value || ''; const box = document.getElementById('wx-results'); if (!box || !q.trim()) return;
+    const q = ((document.getElementById('wx-q') || {}).value || '').trim(); const box = document.getElementById('wx-results'); if (!box || !q) return;
+    if (Date.now() - wxLastFind < 1000) return; wxLastFind = Date.now();
     box.innerHTML = '<p class="muted" style="margin:0">찾는 중…</p>';
-    fetch('https://geocoding-api.open-meteo.com/v1/search?count=8&language=ko&name=' + encodeURIComponent(q.trim())).then((r) => r.json()).then((d) => {
-      const list = (d.results || []);
-      if (!list.length) { box.innerHTML = '<p class="muted" style="margin:0">찾지 못했어요. 시·구·동 이름으로 다시 적어 보세요.</p>'; return; }
-      box.innerHTML = list.map((x) => {
-        const nm = /[가-힣]/.test(x.name) ? x.name : q.trim();
-        const area = [x.admin1, x.admin2].filter((v) => v && /[가-힣]/.test(v)).join(' ') || x.country || '';
-        return `<button type="button" class="wx-pick" data-act="wx-pick" data-lat="${x.latitude}" data-lon="${x.longitude}" data-name="${esc(nm)}"><b>${esc(nm)}</b><span>${esc(area)}</span></button>`;
-      }).join('');
-    }).catch(() => { box.innerHTML = '<p class="muted" style="margin:0">지금은 찾을 수 없어요. 인터넷 연결을 확인해 주세요.</p>'; });
+    const show = (list) => {
+      if (!list.length) { box.innerHTML = '<p class="muted" style="margin:0">찾지 못했어요. "조천읍", "성산리", "역삼1동"처럼 읍·면·동·리 이름이나 시·군·구 이름으로 적어 보세요.</p>'; return; }
+      box.innerHTML = list.slice(0, 8).map((x) => `<button type="button" class="wx-pick" data-act="wx-pick" data-lat="${Number(x.lat).toFixed(4)}" data-lon="${Number(x.lon).toFixed(4)}" data-name="${esc(x.name)}"><b>${esc(x.name)}</b><span>${esc(x.area)}</span></button>`).join('');
+    };
+    const osm = () => fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&countrycodes=kr&accept-language=ko&limit=8&q=' + encodeURIComponent(q))
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error('osm'))))
+      .then((d) => (Array.isArray(d) ? d : []).filter((x) => x.lat && x.lon).map((x) => ({ name: x.name || String(x.display_name || '').split(',')[0], area: wxArea(x.display_name), lat: x.lat, lon: x.lon })));
+    const om = () => fetch('https://geocoding-api.open-meteo.com/v1/search?count=8&language=ko&name=' + encodeURIComponent(q)).then((r) => r.json())
+      .then((d) => (d.results || []).map((x) => ({ name: /[가-힣]/.test(x.name) ? x.name : q, area: [x.admin1, x.admin2].filter((v) => v && /[가-힣]/.test(v)).join(' ') || x.country || '', lat: x.latitude, lon: x.longitude })));
+    osm().catch(() => []).then((list) => (list.length ? list : om().catch(() => null))).then((list) => {
+      if (list === null) { box.innerHTML = '<p class="muted" style="margin:0">지금은 찾을 수 없어요. 인터넷 연결을 확인해 주세요.</p>'; return; }
+      show(list);
+    });
+  }
+  // 지금 위치의 동네 이름 (모르면 "지금 있는 곳")
+  function wxPlaceName(lat, lon) {
+    return fetch('https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=16&accept-language=ko&lat=' + lat + '&lon=' + lon).then((r) => r.json()).then((d) => {
+      const a = (d && d.address) || {};
+      return a.village || a.quarter || a.suburb || a.neighbourhood || a.town || a.city_district || a.borough || a.county || a.city || '지금 있는 곳';
+    }).catch(() => '지금 있는 곳');
   }
   function setWx(name, lat, lon) { prefs.wx = { name, lat: Number(lat), lon: Number(lon) }; prefs.wxOff = false; savePrefs(); wx = null; wxFail = false; sheet.close(); render(); }
 
@@ -758,7 +774,7 @@
     line.querySelector('input').focus();
   }
   sheetForm.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && !ev.isComposing && ev.target.id === 'wx-q') { ev.preventDefault(); wxFind(); } });
-  sheetForm.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && !ev.isComposing && ev.target.closest('.sub-line')) { ev.preventDefault(); addSubLine(ev.target.closest('.sub-line')); } });
+  sheetForm.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && !ev.isComposing && ev.target.closest('.sub-line')) { ev.preventDefault(); if (ev.target.closest('#bag-edit')) addBagLine(ev.target.closest('.sub-line')); else addSubLine(ev.target.closest('.sub-line')); } });
   // 할 일 날짜 옮기기 · 다음에 또 하기 (반복 할 일은 그날 것만 옮겨요)
   function moveField(x, occ) {
     const from = occ || x.date || today(); const tmr = addDays(today(), 1);
@@ -877,9 +893,33 @@
         for (const arr of arrs()) arr.forEach((x) => { if (x.cat === old) x.cat = to; });
       });
   }
-  function bagManage() {
-    openSheet('가방 속 목록', `<p class="muted" style="margin:0">고칠 항목을 눌러 주세요.</p><div class="bag">${dayBag(ui.picked).map((b) => `<button type="button" class="bag-item" data-act="bag-edit" data-id="${b.id}">${esc(b.name)}</button>`).join('')}</div>`, () => {});
+  // 가방 속 목록: 지우기는 바로, 이름 고치기·새로 넣기는 창을 닫을 때 한 번에 저장해요 (창은 계속 열려 있어요)
+  const X_ICO = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+  const bagLine = (b) => `<div class="sub-line" data-bid="${b ? b.id : ''}"><input value="${b ? esc(b.name) : ''}" placeholder="챙길 것" autocomplete="off" aria-label="챙길 것"><button type="button" class="icon-btn sub-x" data-act="bag-del" aria-label="${b ? esc(b.name) + ' ' : ''}빼기">${X_ICO}</button></div>`;
+  function addBagLine(after) {
+    const box = document.getElementById('bag-edit'); if (!box) return;
+    const t = document.createElement('div'); t.innerHTML = bagLine(null); const line = t.firstChild;
+    if (after && after.nextSibling) box.insertBefore(line, after.nextSibling); else box.appendChild(line);
+    line.querySelector('input').focus();
   }
+  function bagManage() {
+    const d = ui.picked;
+    openSheet('가방 속 목록', `<p class="muted" style="margin:0">${esc(label(d))}에 챙길 것이에요. × 를 누르면 바로 빠져요.</p>
+      <div class="subs-edit" id="bag-edit" data-date="${d}">${dayBag(d).map(bagLine).join('')}</div>
+      <button type="button" class="bag-item bag-add sub-add" data-act="bag-line">+ 챙길 것</button>`, () => {});
+    sheetCtx = { bag: d };
+  }
+  function applyBagEdits(d) {
+    const box = document.getElementById('bag-edit'); if (!box) return;
+    let list = dayBag(d).slice(); let changed = false;
+    box.querySelectorAll('.sub-line').forEach((el) => {
+      const name = el.querySelector('input').value.trim(); const id = el.dataset.bid;
+      if (id) { const b = list.find((x) => x.id === id); if (b && name && b.name !== name) { b.name = name; changed = true; } }
+      else if (name) { list.push({ id: uid(), name }); changed = true; }
+    });
+    if (changed) { db.bagDays[d] = list; save(); }
+  }
+  sheet.addEventListener('close', () => { if (sheetCtx && sheetCtx.bag) { const d = sheetCtx.bag; applyBagEdits(d); sheetCtx = null; render(); } });
 
   // ---------- 누르기 ----------
   document.addEventListener('click', (ev) => {
@@ -894,6 +934,13 @@
       case 'bag': { const m = db.bagDone[ui.picked] = db.bagDone[ui.picked] || {}; m[id] = !m[id]; save(); break; }
       case 'bag-new': bagSheet(); return;
       case 'bag-manage': bagManage(); return;
+      case 'bag-line': addBagLine(); return;
+      case 'bag-del': {
+        const line = el.closest('.sub-line'); const bid = line && line.dataset.bid; const d = sheetCtx && sheetCtx.bag;
+        if (bid && d) { tomb(bid); db.bagDays[d] = dayBag(d).filter((x) => x.id !== bid); if (!db.bagDays[d].length) delete db.bagDays[d]; if (db.bagDone[d]) delete db.bagDone[d][bid]; save(); }
+        if (line) line.remove();
+        render(); return;
+      }
       case 'bag-edit': sheet.close(); bagSheet(find(dayBag(ui.picked))); return;
       case 'event-edit': eventSheet(find(db.events), null, el.dataset.occ); return;
       case 'month': { const [y, m] = ui.calMonth.split('-').map(Number); const d = new Date(y, m - 1 + Number(el.dataset.step), 1); ui.calMonth = d.getFullYear() + '-' + pad(d.getMonth() + 1); break; }
@@ -913,7 +960,7 @@
       case 'wx-here': {
         if (!navigator.geolocation) { alert('이 기기에서는 위치를 쓸 수 없어요.'); return; }
         el.disabled = true; el.textContent = '위치 확인 중…';
-        navigator.geolocation.getCurrentPosition((pos) => setWx('지금 있는 곳', pos.coords.latitude.toFixed(3), pos.coords.longitude.toFixed(3)), () => { el.disabled = false; el.textContent = '지금 있는 곳으로 하기'; alert('위치를 쓸 수 없어요. 동네 이름으로 찾아 주세요.'); }, { timeout: 10000, maximumAge: 600000 });
+        navigator.geolocation.getCurrentPosition((pos) => { const la = pos.coords.latitude.toFixed(4), lo = pos.coords.longitude.toFixed(4); wxPlaceName(la, lo).then((nm) => setWx(nm, la, lo)); }, () => { el.disabled = false; el.textContent = '지금 있는 곳으로 하기'; alert('위치를 쓸 수 없어요. 동네 이름으로 찾아 주세요.'); }, { timeout: 10000, maximumAge: 600000 });
         return;
       }
       case 'notify-on': {
