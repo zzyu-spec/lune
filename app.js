@@ -488,16 +488,16 @@
       <div class="card settings">${acct}</div>
       <div class="card settings">
         <div class="row"><h2>일정 카테고리</h2><span class="muted">일정·루틴</span></div>
-        <div class="bag">${cats().map((c, i) => `<button class="pill c-k${i}" data-act="cat-edit" data-kind="k" data-i="${i}"><span class="dot"></span>${esc(cn(c.name))}</button>`).join('')}<button class="bag-item bag-add" data-act="cat-new" data-kind="k">+ 카테고리</button></div>
+        <div class="bag">${cats().map((c, i) => `<button class="pill c-k${i}" data-act="cat-edit" data-kind="k" data-i="${i}"><span class="dot"></span>${esc(cn(c.name))}</button>`).join('')}<button class="bag-item bag-add" data-act="cat-new" data-kind="k">+ 추가</button></div>
       </div>
       <div class="card settings">
         <div class="row"><h2>할 일 카테고리</h2><span class="muted">투두</span></div>
-        <div class="bag">${tcats().map((c, i) => `<button class="pill c-t${i}" data-act="cat-edit" data-kind="t" data-i="${i}"><span class="dot"></span>${esc(cn(c.name))}</button>`).join('')}<button class="bag-item bag-add" data-act="cat-new" data-kind="t">+ 카테고리</button></div>
+        <div class="bag">${tcats().map((c, i) => `<button class="pill c-t${i}" data-act="cat-edit" data-kind="t" data-i="${i}"><span class="dot"></span>${esc(cn(c.name))}</button>`).join('')}<button class="bag-item bag-add" data-act="cat-new" data-kind="t">+ 추가</button></div>
       </div>
       ${notifyCard()}
       <div class="card settings">
         <div class="row"><h2>홈 날씨</h2><span class="muted">${prefs.wxOff ? '숨김' : esc(prefs.wx.name)}</span></div>
-        <button class="btn ghost" data-act="wx-set">${prefs.wxOff ? '날씨 다시 보이기 · 지역 바꾸기' : '지역 바꾸기'}</button>
+        <button class="btn ghost" data-act="wx-set">${prefs.wxOff ? '날씨 표시 · 지역 변경' : '지역 변경'}</button>
       </div>
       <div class="card settings">
         <div class="row"><h2>백업</h2></div>
@@ -545,7 +545,7 @@
     const [ico, txt] = wxKind(Number(code));
     const pop = dl.precipitation_probability_max ? dl.precipitation_probability_max[i] : null;
     const r = (v) => Math.round(v);
-    return `<button class="wx" data-act="wx-set" aria-label="${esc(prefs.wx.name)} 날씨, ${txt}${isT ? ', 지금 ' + r(wx.d.current.temperature_2m) + '도' : ''}, 최저 ${r(dl.temperature_2m_min[i])}도, 최고 ${r(dl.temperature_2m_max[i])}도. 눌러서 지역 바꾸기">
+    return `<button class="wx" data-act="wx-set" aria-label="${esc(prefs.wx.name)} 날씨, ${txt}${isT ? ', 지금 ' + r(wx.d.current.temperature_2m) + '도' : ''}, 최저 ${r(dl.temperature_2m_min[i])}도, 최고 ${r(dl.temperature_2m_max[i])}도. 누르면 지역 변경">
       <svg class="wx-ico" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${WX_ICONS[ico]}</svg>
       <span class="wx-main"><b>${isT ? r(wx.d.current.temperature_2m) + '° ' : ''}${txt}</b><span>최저 ${r(dl.temperature_2m_min[i])}° · 최고 ${r(dl.temperature_2m_max[i])}°${pop != null ? ' · 비 ' + pop + '%' : ''}</span></span>
       <span class="wx-place">${esc(prefs.wx.name)}</span></button>`;
