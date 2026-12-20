@@ -130,7 +130,8 @@ h2 { margin: 0; font-size: 16px; font-weight: 700; }
 .mini .n { flex: 1; min-width: 0; font-size: 14px; font-weight: 500; }
 
 /* todo */
-.check { width: 20px; height: 20px; border-radius: 10px; border: 1.5px solid var(--muted); flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; color: transparent; margin-top: 1px; }
+.check { width: 17px; height: 17px; border-radius: 50%; border: 1.5px solid var(--muted); flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; color: transparent; margin-top: 1px; }
+.check svg { width: 11px; height: 11px; }
 .todo-row { display: flex; gap: 9px; align-items: flex-start; width: 100%; padding: 6px 0; min-height: 40px; border: none; background: transparent; text-align: left; }
 .todo-row .txt { flex: 1; min-width: 0; font-size: 14px; line-height: 1.45; }
 .todo-row.done .check { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
