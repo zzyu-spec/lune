@@ -291,7 +291,7 @@ h2 { margin: 0; font-size: 16px; font-weight: 700; }
 body { letter-spacing: -0.07em; word-spacing: 0.2em; }
 .head h1, .q-title, .sheet-head h2, .ring b, .past .d b { word-spacing: 0; }
 button, input, textarea, select { letter-spacing: inherit; word-spacing: inherit; }
-.head h1, .q-title, .sheet-head h2, .ring b, .past .d b { letter-spacing: -0.07em; font-weight: 700; }
+.head h1, .q-title, .sheet-head h2, .ring b, .past .d b { letter-spacing: -0.07em; word-spacing: 0.3em; font-weight: 700; }
 .day b, .cell .num, .event .time, .mini .t, .week-range, .muted, .todo-meta, .pct { letter-spacing: -0.02em; }
 /* 숫자만 SUIT (2026-12-19 혜준 님 요청). 0-9 . / : 만 바꾸고, 크기·줄 높이는 페이퍼로지 숫자에 맞춰요 */
 @font-face { font-family: 'SUITNum'; src: url(fonts/SUIT-Regular-num.woff) format('woff'); font-weight: 100 500; unicode-range: U+002E-003A; size-adjust: 108%; ascent-override: 90.5%; descent-override: 18.5%; line-gap-override: 0%; font-display: swap; }
