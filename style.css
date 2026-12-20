@@ -142,7 +142,7 @@ h2 { margin: 0; font-size: 16px; font-weight: 700; }
 .axis { font-size: 12px; font-weight: 700; color: var(--muted); text-align: center; }
 .axis.v { writing-mode: vertical-rl; text-orientation: upright; letter-spacing: 1px; align-self: center; justify-self: center; }
 .quad { background: var(--cbg); color: var(--ink); border-radius: 20px; padding: 12px; min-height: 210px; display: flex; flex-direction: column; gap: 6px; }
-.quad .q-title { font-size: 24px; font-weight: 700; line-height: 1.1; color: var(--cfg); }
+.quad .q-title { font-size: 19px; font-weight: 700; line-height: 1.1; color: var(--cfg); }
 .quad .q-sub, .quad .q-left { font-size: 12px; color: var(--cfg); }
 .quad .q-add { margin-top: auto; align-self: flex-start; border: none; background: transparent; color: var(--cfg); font-size: 13px; padding: 6px 0; }
 .slot .slot-head { display: flex; gap: 10px; align-items: center; margin-bottom: 4px; }
