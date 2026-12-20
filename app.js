@@ -188,10 +188,10 @@
       <button class="icon-btn week-step" data-act="week" data-step="-1" aria-label="지난주"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
       <div class="week" id="week-strip">
         ${days.map((d) => {
-          const has = eventsOn(d)[0];
+          const evd = eventsOn(d); const more = evd.length > 3;
           return `<button class="day ${HOLIDAYS[d] ? 'hol-day' : ''}" data-act="pick" data-date="${d}" aria-pressed="${d === sel}" aria-label="${esc(label(d))}${HOLIDAYS[d] ? ', ' + HOLIDAYS[d] : ''}">
             <small>${WD[parse(d).getDay()]}</small><b>${parse(d).getDate()}</b>
-            <span class="dot ${has ? 'c-' + catKey(has.cat) : ''}" style="${has ? '' : 'background:transparent'}"></span></button>`;
+            <span class="day-dots" aria-hidden="true">${evd.length ? evd.slice(0, more ? 2 : 3).map((e) => `<span class="dot c-${catKey(e.cat)}"></span>`).join('') + (more ? '<span class="dot-more">+</span>' : '') : '<span class="dot" style="background:transparent"></span>'}</span></button>`;
         }).join('')}
       </div>
       <button class="icon-btn week-step" data-act="week" data-step="1" aria-label="다음 주"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
@@ -249,7 +249,7 @@
       const n = i - lead + 1;
       if (n < 1 || n > daysIn) { cells += '<span></span>'; continue; }
       const d = y + '-' + pad(m) + '-' + pad(n);
-      const dots = eventsOn(d).filter((e) => pass(e) && !isMulti(e)).slice(0, 3).map((e) => `<span class="dot c-${catKey(e.cat)}"></span>`).join('');
+      const singles = eventsOn(d).filter((e) => pass(e) && !isMulti(e)); const dots = singles.slice(0, singles.length > 3 ? 2 : 3).map((e) => `<span class="dot c-${catKey(e.cat)}"></span>`).join('') + (singles.length > 3 ? '<span class="dot-more">+</span>' : '');
       const col = i % 7;
       const bars = lanes[Math.floor(i / 7)].filter((ln) => ln.length).map((ln) => {
         const e = ln.find((o) => o.date <= d && evEnd(o) >= d);

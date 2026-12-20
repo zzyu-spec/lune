@@ -371,3 +371,6 @@ body { font-family: 'SUITNum', 'Paperlogy', -apple-system, 'Apple SD Gothic Neo'
 .sub-line input { border-radius: 14px; border: 1px solid var(--line); background: var(--bg); padding: 0 14px; font-size: 16px; min-width: 0; }
 .dday { color: var(--accent-text); font-weight: 600; }
 .date-clear { align-self: flex-start; font-size: 13px; margin-top: -6px; padding: 4px 0; }
+.day-dots { display: flex; gap: 3px; height: 5px; align-items: center; justify-content: center; }
+.dot-more { font-size: 9px; line-height: 5px; color: var(--muted); font-weight: 700; }
+.day[aria-pressed="true"] .dot-more { color: inherit; }
