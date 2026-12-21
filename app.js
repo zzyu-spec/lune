@@ -401,13 +401,11 @@
         ${late.length || days.length || none.length || reps.length ? '' : '<p class="empty">등록된 할 일이 없습니다.</p>'}
       </div>`;
     }
-    const doneAny = db.todos.some((x) => x.done && (ui.todoView !== '주간' || x.period === 'week') && (ui.todoView !== '월간' || x.period === 'month'));
     return `
       <header class="head"><div><h1>할 일</h1></div></header>
       <div class="seg" style="grid-template-columns:repeat(3, minmax(0, 1fr))">${['날짜별', '주간', '월간'].map((n) => `<button data-act="todo-view" data-view="${n}" aria-pressed="${ui.todoView === n}">${n}</button>`).join('')}</div>
       ${nav}
-      ${body}
-      ${doneAny ? '<button class="link-btn" data-act="todo-clear" style="align-self:center">완료 항목 삭제</button>' : ''}`;
+      ${body}`;
   }
 
   // ---------- 루틴 ----------
@@ -1175,7 +1173,6 @@
       case 'sub-toggle': { const x = find(db.todos); const sb = subs(x).find((k) => k.id === el.dataset.sid); if (!sb) return; const o = el.dataset.occ; if (o && isRep(x)) { x.subOn = Object.assign({}, x.subOn); const m = x.subOn[o] = Object.assign({}, x.subOn[o]); if (m[sb.id]) delete m[sb.id]; else m[sb.id] = true; } else sb.done = !sb.done; save(); break; }
       case 'occ-skip': { const x = sheetCtx && sheetCtx.item; const o = sheetCtx && sheetCtx.occ; if (!x || !o) return; x.skip = (x.skip || []).filter((d) => d !== o).concat(o); if (x.doneOn) delete x.doneOn[o]; save(); sheet.close(); break; }
       case 'todo-new': todoSheet(null, el.dataset.period ? { period: el.dataset.period, pk: el.dataset.pk } : null); return;
-      case 'todo-clear': if (!confirm('완료한 항목을 모두 삭제하시겠습니까?')) return; db.todos.filter((x) => x.done).forEach((x) => tomb(x.id)); db.todos = db.todos.filter((x) => !x.done); save(); break;
       case 'routine-tick': { const t = today(); const m = db.routineLog[t] = db.routineLog[t] || {}; m[id] = !m[id]; save(); break; }
       case 'routine-edit': routineSheet(find(db.routines)); return;
       case 'mood': { const d = ui.diaryDay; db.diary[d] = Object.assign(db.diary[d] || {}, readDiary(), { mood: el.dataset.mood }); save(); break; }
