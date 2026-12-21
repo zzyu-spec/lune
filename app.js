@@ -317,13 +317,24 @@
   function todoRow(x, d, compact) {
     const ss = subs(x); const n = ss.filter((sb) => subDone(x, sb)).length;
     const list = ss.length && !compact ? `<div class="subs">${ss.map((sb) => { const on = subDone(x, sb); return `<button class="sub ${on ? 'on' : ''}" data-act="sub-toggle" data-id="${x.id}" data-sid="${sb.id}" data-occ="${x._occ || ''}" aria-pressed="${on}"><span class="sub-box">${on ? CHECK : ''}</span><span class="sub-t">${esc(sb.title)}</span></button>`; }).join('')}</div>` : '';
-    return `<div class="todo-wrap todo-row ${x.done ? 'done' : ''}"><button class="todo-tick" data-act="todo-toggle" data-id="${x.id}" data-occ="${x._occ || ''}" aria-pressed="${!!x.done}" aria-label="${esc(x.title)} ${x.done ? '완료 취소' : '완료'}"><span class="check">${CHECK}</span></button><div class="todo-main"><button class="txt" data-act="todo-edit" data-id="${x.id}" data-occ="${x._occ || ''}">${esc(x.title)}${ss.length && compact ? `<span class="sub-count">${n}/${ss.length}</span>` : ''}${memoLine(x.memo)}${todoMeta(x, d)}</button>${list}</div>${x.cat ? `<span class="chip todo-cat c-${tcatKey(x.cat)}">${esc(catLabel(x.cat))}</span>` : ''}</div>`;
+    return `<div class="todo-wrap todo-row ${x.done ? 'done' : ''}" data-tid="${x.id}"><button class="todo-tick" data-act="todo-toggle" data-id="${x.id}" data-occ="${x._occ || ''}" aria-pressed="${!!x.done}" aria-label="${esc(x.title)} ${x.done ? '완료 취소' : '완료'}"><span class="check">${CHECK}</span></button><div class="todo-main"><button class="txt" data-act="todo-edit" data-id="${x.id}" data-occ="${x._occ || ''}">${esc(x.title)}${ss.length && compact ? `<span class="sub-count">${n}/${ss.length}</span>` : ''}${memoLine(x.memo)}${todoMeta(x, d)}</button>${list}</div>${x.cat ? `<span class="chip todo-cat c-${tcatKey(x.cat)}">${esc(catLabel(x.cat))}</span>` : ''}</div>`;
+  }
+  // 할 일 순서: 끌어서 정한 순서(ord)가 먼저, 아니면 카테고리 순서 → 추가한 순서 (새 할 일은 아래)
+  function tOrder(list) {
+    const ci = (x) => { const i = tcats().findIndex((c) => c.name === x.cat); return i < 0 ? 999 : i; };
+    const pos = new Map(db.todos.map((x, i) => [x.id, i]));
+    return list.sort((a, b) => {
+      const ao = typeof a.ord === 'number', bo = typeof b.ord === 'number';
+      if (ao && bo) return a.ord - b.ord;
+      if (ao !== bo) return ao ? -1 : 1;
+      return (ci(a) - ci(b)) || ((pos.get(a.id) ?? 0) - (pos.get(b.id) ?? 0));
+    });
   }
   const leftText = (xs) => { const n = xs.filter((x) => !x.done).length; return xs.length ? (n ? n + '개 남음' : '모두 완료') : ''; };
   function dayTodos(d) {
     const list = db.todos.filter((x) => onDay(x, d)).concat(repTodosOn(d));
     if (d === today()) db.todos.forEach((x) => { if ((overdue(x) || (!isRep(x) && !x.date && x.due && x.due > d && !x.done)) && !list.includes(x)) list.push(x); });
-    return list.sort((a, b) => (a.done - b.done) || (a.time || '99').localeCompare(b.time || '99'));
+    return tOrder(list);
   }
   function viewTodo() {
     const d = ui.todoDay;
@@ -334,12 +345,12 @@
         <button class="icon-btn" data-act="${act}" data-step="1" aria-label="다음"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
       </div>${back ? `<button class="link-btn back-today" data-act="${act}" data-step="0">${back}</button>` : ''}`;
     const perCard = (title, period, pk) => {
-      const its = db.todos.filter((x) => x.period === period && x.pk === pk).sort((a, b) => a.done - b.done);
+      const its = tOrder(db.todos.filter((x) => x.period === period && x.pk === pk));
       return `<div class="card slot"><div class="row" style="margin-bottom:4px"><h2>${title}</h2><span class="muted">${its.length ? its.filter((x) => x.done).length + '/' + its.length : ''}</span></div>
         ${its.length ? its.map((x) => todoRow(x, '')).join('') : '<p class="muted" style="margin:4px 0">등록된 항목이 없습니다.</p>'}
         <button class="q-add" data-act="todo-new" data-period="${period}" data-pk="${pk}">+ 추가</button></div>`;
     };
-    const dayOnly = (k) => db.todos.filter((x) => onDay(x, k)).concat(repTodosOn(k)).sort((a, b) => (a.done - b.done) || (a.time || '99').localeCompare(b.time || '99'));
+    const dayOnly = (k) => tOrder(db.todos.filter((x) => onDay(x, k)).concat(repTodosOn(k)));
     let body; let nav = '';
     if (ui.todoView === '주간') {
       const ws = ui.todoWeek || weekStart(today()); const cur = weekStart(today());
@@ -355,20 +366,20 @@
       for (let w = weekStart(first); w.slice(0, 7) <= m; w = addDays(w, 7)) weeks.push(w);
       body = `<div class="section">${perCard('월간 할 일', 'month', m)}
         <div class="card slot"><div class="row" style="margin-bottom:4px"><h2>주차별</h2></div>
-        ${weeks.map((w) => { const its = db.todos.filter((x) => x.period === 'week' && x.pk === w).sort((a, b) => a.done - b.done); return `<div class="wk-day"><span class="wk-d wide">${weekText(w)}</span><div class="wk-list">${its.length ? its.map((x) => todoRow(x, '', true)).join('') : '<span class="muted wk-none">없음</span>'}</div></div>`; }).join('')}
+        ${weeks.map((w) => { const its = tOrder(db.todos.filter((x) => x.period === 'week' && x.pk === w)); return `<div class="wk-day"><span class="wk-d wide">${weekText(w)}</span><div class="wk-list">${its.length ? its.map((x) => todoRow(x, '', true)).join('') : '<span class="muted wk-none">없음</span>'}</div></div>`; }).join('')}
         </div></div>`;
     }
     else {
       const t = today();
-      const late = db.todos.filter(overdue);
+      const late = tOrder(db.todos.filter(overdue));
       const dated = db.todos.filter((x) => !isRep(x) && todoDay(x) && todoDay(x) >= t);
       const days = [...new Set(dated.map(todoDay))].sort();
-      const none = db.todos.filter((x) => !isRep(x) && !isPer(x) && !todoDay(x) && !x.done);
+      const none = tOrder(db.todos.filter((x) => !isRep(x) && !isPer(x) && !todoDay(x) && !x.done));
       const reps = db.todos.filter((x) => isRep(x) && !isPer(x));
       const group = (title, its) => its.length ? `<div class="card slot"><div class="row" style="margin-bottom:4px"><b style="font-size:15px">${title}</b><span class="muted">${leftText(its)}</span></div>${its.map((x) => todoRow(x, '')).join('')}</div>` : '';
       body = `<div class="section">
         ${group('밀린 할 일', late)}
-        ${days.map((k) => group(label(k), dated.filter((x) => todoDay(x) === k))).join('')}
+        ${days.map((k) => group(label(k), tOrder(dated.filter((x) => todoDay(x) === k)))).join('')}
         ${group('날짜 없음', none)}
         ${reps.length ? `<div class="card slot"><div class="row" style="margin-bottom:4px"><b style="font-size:15px">반복하는 할 일</b><span class="muted">${reps.length}개</span></div>${reps.map((x) => `<div class="todo-wrap todo-row"><span class="rep-ico" aria-hidden="true">${REP_ICO}</span><button class="txt" data-act="todo-edit" data-id="${x.id}">${esc(x.title)}<span class="todo-meta">${esc(repText(x))}</span></button></div>`).join('')}</div>` : ''}
         ${late.length || days.length || none.length || reps.length ? '' : '<p class="empty">등록된 할 일이 없습니다.</p>'}
@@ -759,7 +770,9 @@
       n.replaceWith(frag);
     }
   }
+  let holdLock = false; let holdPending = false;
   function render() {
+    if (holdLock) { holdPending = true; return; }
     let t = VIEWS[tab()] ? tab() : 'today';
     if (cloud().state === 'signedOut' && !localStorage.getItem('lune:local') && t !== 'login') t = 'login';
     if (t === 'login' && cloud().state === 'signedIn') t = 'today';
@@ -1020,18 +1033,24 @@
   sheet.addEventListener('close', () => { if (sheetCtx && sheetCtx.bag) { const d = sheetCtx.bag; applyBagEdits(d); sheetCtx = null; render(); } });
 
   // ---------- 누르기 ----------
-  // 카테고리 순서: 설정에서 길게 누른 뒤 끌어서 옮겨요 (짧게 누르면 편집 창)
+  // 끌어서 순서 바꾸기: 설정의 카테고리, 투두의 할 일 (길게 누른 뒤 끌기, 짧게 누르면 원래 동작)
+  const DRAG_SEL = '#app [data-act="cat-edit"], #app .todo-row[data-tid]';
   const drag = { el: null, timer: 0, x: 0, y: 0, on: false, eat: false };
+  const dragItems = (el) => [...el.parentElement.children].filter((c) => c.matches(el.dataset.tid ? '.todo-row[data-tid]' : '[data-act="cat-edit"]'));
   const dragEnd = (ok) => {
     clearTimeout(drag.timer);
     const el = drag.el; drag.el = null;
     if (!drag.on || !el) { drag.on = false; return; }
-    drag.on = false; drag.eat = true; setTimeout(() => { drag.eat = false; }, 400);
-    el.classList.remove('dragging'); document.body.classList.remove('cat-dragging');
+    drag.on = false; holdLock = false; holdPending = false; drag.eat = true; setTimeout(() => { drag.eat = false; }, 400);
+    el.classList.remove('dragging'); document.body.classList.remove('is-dragging');
     if (!ok) { render(); return; }
+    if (el.dataset.tid) {
+      const ids = dragItems(el).map((r) => r.dataset.tid);
+      ids.forEach((id, i) => { const t = db.todos.find((x) => x.id === id); if (t) t.ord = i; });
+      save(); render(); return;
+    }
     const kind = el.dataset.kind; const isT = kind === 't'; const field = isT ? 'todoCats' : 'categories';
-    const box = el.parentElement;
-    const order = [...box.querySelectorAll('[data-act="cat-edit"]')].map((b) => Number(b.dataset.i));
+    const order = dragItems(el).map((b) => Number(b.dataset.i));
     if (order.every((v, i) => v === i)) { render(); return; }
     if (!db[field] || !db[field].length) db[field] = (isT ? DEFAULT_TCATS : DEFAULT_CATS).map((x) => Object.assign({}, x));
     const list = catList(kind);
@@ -1039,15 +1058,15 @@
     db.catRev = Date.now(); save(); render();
   };
   document.addEventListener('pointerdown', (ev) => {
-    const el = ev.target.closest && ev.target.closest('#app [data-act="cat-edit"]');
-    if (!el || ev.button > 0) return;
+    const el = ev.target.closest && ev.target.closest(DRAG_SEL);
+    if (!el || ev.button > 0 || (ev.target.closest('.sub') && el.dataset.tid)) return;
     drag.el = el; drag.x = ev.clientX; drag.y = ev.clientY; drag.on = false;
     clearTimeout(drag.timer);
     drag.timer = setTimeout(() => {
-      if (drag.el !== el) return;
-      drag.on = true; el.classList.add('dragging'); document.body.classList.add('cat-dragging');
+      if (drag.el !== el || !el.isConnected || dragItems(el).length < 2) { if (drag.el === el) drag.el = null; return; }
+      drag.on = true; holdLock = true; el.classList.add('dragging'); document.body.classList.add('is-dragging');
       if (navigator.vibrate) try { navigator.vibrate(10); } catch (e) { /* 진동 없음 */ }
-    }, 350);
+    }, 380);
   });
   document.addEventListener('pointermove', (ev) => {
     if (!drag.el) return;
@@ -1055,16 +1074,16 @@
     ev.preventDefault();
     const el = drag.el; const box = el.parentElement;
     const over = document.elementFromPoint(ev.clientX, ev.clientY);
-    const tgt = over && over.closest && over.closest('[data-act="cat-edit"]');
-    if (!tgt || tgt === el || tgt.parentElement !== box) return;
+    const tgt = over && over.closest && over.closest(DRAG_SEL);
+    if (!tgt || tgt === el || tgt.parentElement !== box || !!tgt.dataset.tid !== !!el.dataset.tid) return;
     const r = tgt.getBoundingClientRect();
-    const after = ev.clientY > r.bottom ? true : ev.clientY < r.top ? false : ev.clientX > r.left + r.width / 2;
+    const after = el.dataset.tid ? ev.clientY > r.top + r.height / 2 : (ev.clientY > r.bottom ? true : ev.clientY < r.top ? false : ev.clientX > r.left + r.width / 2);
     box.insertBefore(el, after ? tgt.nextSibling : tgt);
   }, { passive: false });
   document.addEventListener('touchmove', (ev) => { if (drag.on) ev.preventDefault(); }, { passive: false });
   document.addEventListener('pointerup', () => dragEnd(true));
   document.addEventListener('pointercancel', () => dragEnd(drag.on));
-  document.addEventListener('contextmenu', (ev) => { if (ev.target.closest && ev.target.closest('[data-act="cat-edit"]')) ev.preventDefault(); });
+  document.addEventListener('contextmenu', (ev) => { if (ev.target.closest && ev.target.closest(DRAG_SEL)) ev.preventDefault(); });
   document.addEventListener('click', (ev) => { if (drag.eat) { ev.stopPropagation(); ev.preventDefault(); drag.eat = false; } }, true);
 
   document.addEventListener('click', (ev) => {
