@@ -420,3 +420,10 @@ body.is-dragging #app { touch-action: none; }
 .todo-row .todo-cat { flex-shrink: 0; align-self: flex-start; margin-top: 8px; margin-left: 4px; font-size: 11px; padding: 2px 8px; line-height: 1.35; max-width: 34%; overflow: hidden; text-overflow: ellipsis; }
 .todo-row[data-tid] { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .todo-row[data-tid].dragging { background: var(--surface); border-radius: 12px; box-shadow: 0 6px 18px rgba(20,20,45,0.18); transform: scale(1.02); position: relative; z-index: 2; transition: transform .12s; }
+/* 홈 할 일 (64) */
+.home-todo { gap: 8px; }
+.home-seg { grid-template-columns: repeat(3, minmax(0, 1fr)); border-radius: 14px; }
+.home-seg button { height: 46px; border-radius: 10px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding: 0; font-size: 13px; }
+.home-seg button small { font-size: 11px; font-weight: 400; color: var(--muted); }
+.home-todo-list { display: flex; flex-direction: column; }
+.home-none { margin: 4px 0 2px; font-size: 13px; }

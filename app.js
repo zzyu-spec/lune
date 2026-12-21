@@ -121,7 +121,7 @@
   const PEN = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>';
 
   // ---------- 화면 상태 ----------
-  const ui = { picked: today(), calMonth: today().slice(0, 7), calDay: today(), calSel: [], todoView: '날짜별', todoDay: today(), todoWeek: '', todoMonth: today().slice(0, 7), diaryDay: today() };
+  const ui = { picked: today(), calMonth: today().slice(0, 7), calDay: today(), calSel: [], todoView: '날짜별', todoDay: today(), todoWeek: '', todoMonth: today().slice(0, 7), diaryDay: today(), homeTodo: '오늘' };
   const app = document.getElementById('app');
   const fab = document.getElementById('fab');
   const tab = () => (location.hash.replace('#', '') || 'today');
@@ -181,7 +181,6 @@
     const bagDone = db.bagDone[sel] || {};
     const bagList = dayBag(sel);
     const packed = bagList.filter((b) => bagDone[b.id]).length;
-    const left = db.todos.filter((x) => !isRep(x) && !x.done).length + repTodosOn(today()).filter((x) => !x.done).length;
     return `
       <header class="head">
         <div>${dateJump('picked', sel, 'head-date', true)}<h1>${rel(sel) || shortDate(sel)}</h1></div>
@@ -212,7 +211,24 @@
         <div class="row"><h2>${rel(sel) ? rel(sel) + ' 일정' : esc(shortDate(sel)) + ' 일정'}</h2><a class="link-btn" href="#calendar">캘린더에서 보기</a></div>
         ${HOLIDAYS[sel] ? `<p class="hol-line">${esc(HOLIDAYS[sel])}</p>` : ''}
         ${evs.length ? evs.map(eventCard).join('') : '<p class="empty">등록된 일정이 없습니다.</p>'}
-        ${left ? `<a class="link-btn" href="#todo">남은 할 일 ${left}개</a>` : ''}
+      </section>
+      ${homeTodos()}`;
+  }
+  // 홈 할 일: 한 카드에서 오늘 / 이번 주 / 이번 달 전환
+  function homeTodos() {
+    const t = today();
+    const sets = {
+      '오늘': dayTodos(t),
+      '이번 주': tOrder(db.todos.filter((x) => x.period === 'week' && x.pk === weekStart(t))),
+      '이번 달': tOrder(db.todos.filter((x) => x.period === 'month' && x.pk === t.slice(0, 7))),
+    };
+    const cur = sets[ui.homeTodo] ? ui.homeTodo : '오늘';
+    const its = sets[cur];
+    const cnt = (xs) => xs.filter((x) => x.done).length + '/' + xs.length;
+    return `<section class="card section home-todo">
+        <div class="row"><h2>할 일</h2><button class="link-btn" data-act="home-todo-all">전체 보기</button></div>
+        <div class="seg home-seg">${Object.keys(sets).map((k) => `<button data-act="home-todo" data-r="${k}" aria-pressed="${k === cur}"><span>${k}</span><small>${cnt(sets[k])}</small></button>`).join('')}</div>
+        <div class="home-todo-list">${its.length ? its.map((x) => todoRow(x, cur === '오늘' ? t : '', true)).join('') : '<p class="muted home-none">등록된 항목이 없습니다.</p>'}</div>
       </section>`;
   }
   function eventCard(e) {
@@ -1111,6 +1127,8 @@
       case 'cal-day': ui.calDay = el.dataset.date; break;
       case 'cal-cat': { const n = el.dataset.cat; if (n === '전체') ui.calSel = []; else { ui.calSel = ui.calSel.includes(n) ? ui.calSel.filter((x) => x !== n) : ui.calSel.concat(n); if (ui.calSel.length === cats().length) ui.calSel = []; } break; }
       case 'todo-view': ui.todoView = el.dataset.view; break;
+      case 'home-todo': ui.homeTodo = el.dataset.r; break;
+      case 'home-todo-all': { const r = ui.homeTodo || '오늘'; ui.todoView = r === '이번 주' ? '주간' : r === '이번 달' ? '월간' : '날짜별'; if (r === '이번 주') ui.todoWeek = weekStart(today()); if (r === '이번 달') ui.todoMonth = today().slice(0, 7); location.hash = '#todo'; break; }
       case 'todo-week': { const st = Number(el.dataset.step); const cur = ui.todoWeek || weekStart(today()); ui.todoWeek = st === 0 ? weekStart(today()) : addDays(cur, st * 7); break; }
       case 'todo-month': { const st = Number(el.dataset.step); ui.todoMonth = st === 0 ? today().slice(0, 7) : addMonths(ui.todoMonth, st); break; }
       case 'todo-day': { const st = Number(el.dataset.step); ui.todoDay = st === 0 ? today() : addDays(ui.todoDay, st); break; }
