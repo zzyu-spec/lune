@@ -800,7 +800,7 @@
     if (t === 'search') { const q = document.getElementById('search-q'); if (q && !ui.q) setTimeout(() => q.focus(), 60); }
     if (t === 'diary') { paintPhotos(); growDiary(app.querySelector('#diary-form textarea')); }
     liftPunct(app);
-    document.title = { today: '오늘', calendar: '캘린더', todo: '할 일', routine: '루틴', diary: '일기', settings: '설정', login: '로그인', search: '검색' }[t] + ' · lune';
+    document.title = 'lune';
   }
   window.addEventListener('hashchange', () => { saveDiary(); render(); window.scrollTo(0, 0); });
 
