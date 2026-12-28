@@ -324,6 +324,7 @@
     else if (x.due && x.due !== x.date) bits.push((x.due < today() && !x.done ? '<span style="color:var(--sun)">마감 ' + md(x.due) + ' 지남</span>' : '마감 ' + md(x.due)));
     if (x.time) bits.push(esc(x.time));
     if (isRep(x)) bits.push(esc(repText(x)));
+    if (isPer(x) && x.done && x.doneAt) bits.push(md(x.doneAt) + ' 완료');
     return bits.length ? `<span class="todo-meta">${bits.join(' · ')}</span>` : '';
   }
   // 작은 할 일: 반복 할 일은 날마다 따로 체크해요 (subOn)
@@ -1148,7 +1149,7 @@
       case 'todo-week': { const st = Number(el.dataset.step); const cur = ui.todoWeek || weekStart(today()); ui.todoWeek = st === 0 ? weekStart(today()) : addDays(cur, st * 7); break; }
       case 'todo-month': { const st = Number(el.dataset.step); ui.todoMonth = st === 0 ? today().slice(0, 7) : addMonths(ui.todoMonth, st); break; }
       case 'todo-day': { const st = Number(el.dataset.step); ui.todoDay = st === 0 ? today() : addDays(ui.todoDay, st); break; }
-      case 'todo-toggle': { const x = find(db.todos); const o = el.dataset.occ; if (o && isRep(x)) { x.doneOn = Object.assign({}, x.doneOn); if (x.doneOn[o]) delete x.doneOn[o]; else x.doneOn[o] = true; } else x.done = !x.done; save(); break; }
+      case 'todo-toggle': { const x = find(db.todos); const o = el.dataset.occ; if (o && isRep(x)) { x.doneOn = Object.assign({}, x.doneOn); if (x.doneOn[o]) delete x.doneOn[o]; else x.doneOn[o] = true; } else { x.done = !x.done; if (x.done) x.doneAt = today(); else delete x.doneAt; } save(); break; }
       case 'todo-edit': todoSheet(find(db.todos), null, el.dataset.occ); return;
       case 'todo-move': moveTodo('move', el.dataset.to); return;
       case 'search-kind': ui.sKind = el.dataset.kind; document.querySelectorAll('[data-act=search-kind]').forEach((b) => b.setAttribute('aria-pressed', b === el)); { const box = document.getElementById('search-res'); if (box) { box.innerHTML = searchResults(); liftPunct(box); } } return;
