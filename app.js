@@ -923,29 +923,47 @@
   function todoSheet(x, per, occ) {
     const isNew = !x; x = x || (per ? { title: '', cat: tcats()[0].name, period: per.period, pk: per.pk, date: '', due: '' } : { title: '', cat: tcats()[0].name, date: ui.todoDay, due: '' });
     const pp = isPer(x);
+    const canKind = !isRep(x);
+    const wk0 = x.period === 'week' ? x.pk : x.period === 'month' ? (x.pk === today().slice(0, 7) ? weekStart(today()) : weekStart(x.pk + '-01')) : weekStart(x.date || x.due || today());
+    const mo0 = x.period === 'month' ? x.pk : x.period === 'week' ? x.pk.slice(0, 7) : (x.date || x.due || today()).slice(0, 7);
+    const kind0 = pp ? x.period : 'date';
+    const stepper = (k, txt) => `<div class="pk-step"><button type="button" class="icon-btn" data-act="pk-step" data-k="${k}" data-d="-1" aria-label="${k === 'week' ? '이전 주' : '이전 달'}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><span class="pk-text" id="pk-${k}-text">${esc(txt)}</span><button type="button" class="icon-btn" data-act="pk-step" data-k="${k}" data-d="1" aria-label="${k === 'week' ? '다음 주' : '다음 달'}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></div>`;
     openSheet(isNew ? (pp ? (x.period === 'week' ? '주간 할 일 추가' : '월간 할 일 추가') : '할 일 추가') : '할 일 편집', `
       <label class="field"><span>할 일</span><input name="title" value="${esc(x.title)}" required autocomplete="off"></label>
-      ${pp ? `<div class="field"><span>기간</span><p class="per-text">${esc(perText(x))}</p></div>` : `<div class="field-row"><label class="field"><span>예정일</span><input type="date" name="date" value="${esc(x.date || '')}"></label><label class="field"><span>마감일</span><input type="date" name="due" value="${esc(x.due || '')}"></label></div>
+      ${canKind ? `<div class="field"><span>구분</span><div class="seg pk-kind">${[['date', '날짜'], ['week', '주간'], ['month', '월간']].map(([k, l]) => `<button type="button" data-act="pk-kind" data-k="${k}" aria-pressed="${k === kind0}">${l}</button>`).join('')}</div><input type="hidden" name="pkind" value="${kind0}"><input type="hidden" name="pkw" value="${wk0}"><input type="hidden" name="pkm" value="${mo0}"></div>
+      <div class="field" data-kind="week"><span>기간</span>${stepper('week', weekLabel(wk0))}</div>
+      <div class="field" data-kind="month"><span>기간</span>${stepper('month', monthLabel(mo0))}</div>` : ''}
+      <div data-kind="date" class="kind-date"><div class="field-row"><label class="field"><span>예정일</span><input type="date" name="date" value="${esc(x.date || '')}"></label><label class="field"><span>마감일</span><input type="date" name="due" value="${esc(x.due || '')}"></label></div>
       <button type="button" class="link-btn date-clear" data-act="date-clear">마감일만 설정</button>
-      <label class="field"><span>알림 시간</span><input type="time" name="time" value="${esc(x.time || '')}"></label>`}
+      <label class="field"><span>알림 시간</span><input type="time" name="time" value="${esc(x.time || '')}"></label></div>
       <div class="field"><span>하위 할 일</span><div class="subs-edit" id="subs-edit">${subs(x).map(subLine).join('')}</div><button type="button" class="bag-item bag-add sub-add" data-act="sub-add">+ 추가</button></div>
       <label class="field"><span>메모</span><textarea name="memo" rows="2" placeholder="메모 입력">${esc(x.memo || '')}</textarea></label>
-      ${pp ? '' : repField(Object.assign({}, x, { date: x.date || ui.todoDay }))}
+      <div data-kind="date">${repField(Object.assign({}, x, { date: x.date || ui.todoDay }))}</div>
       <div class="field"><span>카테고리</span>${catOptions(x.cat, 't')}</div>
-      ${isNew || pp ? '' : moveField(x, occ)}
+      ${isNew || pp ? '' : `<div data-kind="date">${moveField(x, occ)}</div>`}
       ${pp ? '' : skipBtn(x, occ, '할 일')}`,
       (f) => {
         if (!f.title.trim()) return false;
-        const rep = pp ? null : readRep(f, f.date || ui.todoDay);
+        const kind = canKind ? (f.pkind || kind0) : kind0; const per = kind !== 'date';
+        const rep = per ? null : readRep(f, f.date || ui.todoDay);
         const old = new Map(subs(x).map((sb) => [sb.id, sb]));
         const ss = [...sheetForm.querySelectorAll('.sub-line')].map((el) => ({ id: el.dataset.sid, title: el.querySelector('input').value.trim() })).filter((sb) => sb.title).map((sb) => ({ id: sb.id, title: sb.title, done: !!(old.get(sb.id) || {}).done }));
-        const v = pp ? { title: f.title.trim(), date: '', due: '', cat: f.cat || tcats()[0].name, repeat: null, memo: (f.memo || '').trim(), subs: ss, time: '', period: x.period, pk: x.pk }
+        const v = per ? { title: f.title.trim(), date: '', due: '', cat: f.cat || tcats()[0].name, repeat: null, memo: (f.memo || '').trim(), subs: ss, time: '', period: kind, pk: kind === 'week' ? (f.pkw || wk0) : (f.pkm || mo0) }
           : { title: f.title.trim(), date: f.date || (rep ? ui.todoDay : ''), due: rep ? '' : f.due || '', cat: f.cat || tcats()[0].name, repeat: rep, memo: (f.memo || '').trim(), subs: ss, time: f.time || '' };
-        if (isNew) db.todos.push(Object.assign({ id: uid(), done: false }, v)); else Object.assign(x, v);
+        if (per && !isNew && (x.period !== v.period || x.pk !== v.pk)) delete x.ord;
+        if (isNew) db.todos.push(Object.assign({ id: uid(), done: false }, v)); else { Object.assign(x, v); if (!per) { delete x.period; delete x.pk; } }
+        if (per) { if (kind === 'week') ui.todoWeek = v.pk; else ui.todoMonth = v.pk; }
         if (v.date && !(rep && occ)) ui.todoDay = v.date;
       },
       isNew ? null : () => { tomb(x.id); db.todos = db.todos.filter((t) => t.id !== x.id); }, isRep(x) ? '반복 할 일 전체를 삭제하시겠습니까?' : '');
-    sheetCtx = { item: x, occ }; if (!pp) repSync();
+    sheetCtx = { item: x, occ }; repSync(); kindSync();
+  }
+  const weekLabel = (ws) => weekText(ws) + (ws === weekStart(today()) ? ' · 이번 주' : '');
+  const monthLabel = (m) => monthText(m) + (m === today().slice(0, 7) ? ' · 이번 달' : '');
+  function kindSync() {
+    const k = (sheetForm.querySelector('input[name=pkind]') || {}).value || 'date';
+    sheetForm.querySelectorAll('[data-kind]').forEach((el) => { el.hidden = el.dataset.kind !== k; });
+    sheetForm.querySelectorAll('[data-act=pk-kind]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.k === k)));
   }
   function routineSheet(r) {
     const isNew = !r; r = r || { name: '', when: '', cat: '기본', start: today() };
@@ -1169,6 +1187,13 @@
         notify('lune 알림 확인', '알림은 이렇게 표시됩니다.', 'lune-test'); return;
       case 'date-clear': { const d = sheetForm.querySelector('input[name=date]'); if (d) d.value = ''; const due = sheetForm.querySelector('input[name=due]'); if (due && !due.value) { due.focus(); try { due.showPicker(); } catch (e) { /* 휴대폰은 눌러서 열어요 */ } } return; }
       case 'sub-add': addSubLine(); return;
+      case 'pk-kind': { const i = sheetForm.querySelector('input[name=pkind]'); if (i) i.value = el.dataset.k; kindSync(); return; }
+      case 'pk-step': {
+        const wk = el.dataset.k === 'week'; const i = sheetForm.querySelector(wk ? 'input[name=pkw]' : 'input[name=pkm]'); if (!i) return;
+        i.value = wk ? addDays(i.value, 7 * Number(el.dataset.d)) : addMonths(i.value, Number(el.dataset.d));
+        const t = document.getElementById(wk ? 'pk-week-text' : 'pk-month-text'); if (t) { t.textContent = wk ? weekLabel(i.value) : monthLabel(i.value); liftPunct(t); }
+        return;
+      }
       case 'sub-x': el.closest('.sub-line').remove(); return;
       case 'sub-toggle': { const x = find(db.todos); const sb = subs(x).find((k) => k.id === el.dataset.sid); if (!sb) return; const o = el.dataset.occ; if (o && isRep(x)) { x.subOn = Object.assign({}, x.subOn); const m = x.subOn[o] = Object.assign({}, x.subOn[o]); if (m[sb.id]) delete m[sb.id]; else m[sb.id] = true; } else sb.done = !sb.done; save(); break; }
       case 'occ-skip': { const x = sheetCtx && sheetCtx.item; const o = sheetCtx && sheetCtx.occ; if (!x || !o) return; x.skip = (x.skip || []).filter((d) => d !== o).concat(o); if (x.doneOn) delete x.doneOn[o]; save(); sheet.close(); break; }

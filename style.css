@@ -427,3 +427,10 @@ body.is-dragging #app { touch-action: none; }
 .home-seg button small { font-size: 11px; font-weight: 400; color: var(--muted); }
 .home-todo-list { display: flex; flex-direction: column; }
 .home-none { margin: 4px 0 2px; font-size: 13px; }
+/* 할 일 구분·주·달 변경 (68) */
+[data-kind][hidden] { display: none !important; }
+.kind-date { display: flex; flex-direction: column; gap: inherit; }
+.pk-kind { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.pk-step { display: grid; grid-template-columns: 40px 1fr 40px; align-items: center; background: var(--soft); border-radius: 14px; padding: 2px; }
+.pk-step .icon-btn { width: 40px; height: 40px; background: transparent; box-shadow: none; }
+.pk-text { text-align: center; font-size: 14px; font-weight: 700; }
