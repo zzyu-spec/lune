@@ -18,7 +18,10 @@
     let el = document.getElementById('cat-style');
     if (!el) { el = document.createElement('style'); el.id = 'cat-style'; document.head.appendChild(el); }
     const rule = (k, c) => `.c-${k}{--cdot:${c};--cbg:color-mix(in srgb, ${c} 17%, var(--surface));--cfg:color-mix(in srgb, ${c} 70%, var(--ink))}`;
-    el.textContent = cats().map((c, i) => rule('k' + i, okColor(c.color))).join('') + tcats().map((c, i) => rule('t' + i, okColor(c.color))).join('') + QUADS.map((q, i) => rule('q' + i, q.color)).join('');
+    // 다크 모드에서는 어두운 카테고리 색도 글자가 잘 보이도록 밝은 쪽으로 섞어요
+    const dark = (k, c) => `.c-${k}{--cbg:color-mix(in srgb, ${c} 24%, var(--surface));--cfg:color-mix(in srgb, ${c} 45%, var(--ink))}`;
+    el.textContent = cats().map((c, i) => rule('k' + i, okColor(c.color))).join('') + tcats().map((c, i) => rule('t' + i, okColor(c.color))).join('') + QUADS.map((q, i) => rule('q' + i, q.color)).join('')
+      + '@media (prefers-color-scheme: dark){' + cats().map((c, i) => dark('k' + i, okColor(c.color))).join('') + tcats().map((c, i) => dark('t' + i, okColor(c.color))).join('') + '}';
   }
   const QUADS = [
     { title: 'DO', color: '#3A5694' },
@@ -393,10 +396,10 @@
       const days = [...new Set(dated.map(todoDay))].sort();
       const none = tOrder(db.todos.filter((x) => !isRep(x) && !isPer(x) && !todoDay(x) && !x.done));
       const reps = db.todos.filter((x) => isRep(x) && !isPer(x));
-      const group = (title, its) => its.length ? `<div class="card slot"><div class="row" style="margin-bottom:4px"><b style="font-size:15px">${title}</b><span class="muted">${leftText(its)}</span></div>${its.map((x) => todoRow(x, '')).join('')}</div>` : '';
+      const group = (title, its, day) => its.length ? `<div class="card slot"><div class="row" style="margin-bottom:4px">${day ? `<button class="grp-add" data-act="todo-new" data-date="${day}" aria-label="${esc(title)}에 할 일 추가"><b>${title}</b><span class="grp-plus" aria-hidden="true">+</span></button>` : `<b style="font-size:15px">${title}</b>`}<span class="muted">${leftText(its)}</span></div>${its.map((x) => todoRow(x, '')).join('')}</div>` : '';
       body = `<div class="section">
         ${group('밀린 할 일', late)}
-        ${days.map((k) => group(label(k), tOrder(dated.filter((x) => todoDay(x) === k)))).join('')}
+        ${days.map((k) => group(label(k), tOrder(dated.filter((x) => todoDay(x) === k)), k)).join('')}
         ${group('날짜 없음', none)}
         ${reps.length ? `<div class="card slot"><div class="row" style="margin-bottom:4px"><b style="font-size:15px">반복하는 할 일</b><span class="muted">${reps.length}개</span></div>${reps.map((x) => `<div class="todo-wrap todo-row"><span class="rep-ico" aria-hidden="true">${REP_ICO}</span><button class="txt" data-act="todo-edit" data-id="${x.id}">${esc(x.title)}<span class="todo-meta">${esc(repText(x))}</span></button></div>`).join('')}</div>` : ''}
         ${late.length || days.length || none.length || reps.length ? '' : '<p class="empty">등록된 할 일이 없습니다.</p>'}
@@ -1198,7 +1201,7 @@
       case 'sub-x': el.closest('.sub-line').remove(); return;
       case 'sub-toggle': { const x = find(db.todos); const sb = subs(x).find((k) => k.id === el.dataset.sid); if (!sb) return; const o = el.dataset.occ; if (o && isRep(x)) { x.subOn = Object.assign({}, x.subOn); const m = x.subOn[o] = Object.assign({}, x.subOn[o]); if (m[sb.id]) delete m[sb.id]; else m[sb.id] = true; } else sb.done = !sb.done; save(); break; }
       case 'occ-skip': { const x = sheetCtx && sheetCtx.item; const o = sheetCtx && sheetCtx.occ; if (!x || !o) return; x.skip = (x.skip || []).filter((d) => d !== o).concat(o); if (x.doneOn) delete x.doneOn[o]; save(); sheet.close(); break; }
-      case 'todo-new': todoSheet(null, el.dataset.period ? { period: el.dataset.period, pk: el.dataset.pk } : null); return;
+      case 'todo-new': if (el.dataset.date) ui.todoDay = el.dataset.date; todoSheet(null, el.dataset.period ? { period: el.dataset.period, pk: el.dataset.pk } : null); return;
       case 'routine-tick': { const t = today(); const m = db.routineLog[t] = db.routineLog[t] || {}; m[id] = !m[id]; save(); break; }
       case 'routine-edit': routineSheet(find(db.routines)); return;
       case 'mood': { const d = ui.diaryDay; db.diary[d] = Object.assign(db.diary[d] || {}, readDiary(), { mood: el.dataset.mood }); save(); break; }

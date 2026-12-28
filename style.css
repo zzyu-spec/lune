@@ -435,3 +435,7 @@ body.is-dragging #app { touch-action: none; }
 .pk-step { display: grid; grid-template-columns: 40px 1fr 40px; align-items: center; background: var(--soft); border-radius: 14px; padding: 2px; }
 .pk-step .icon-btn { width: 40px; height: 40px; background: transparent; box-shadow: none; }
 .pk-text { text-align: center; font-size: 14px; font-weight: 700; }
+/* 날짜 제목을 눌러 그 날짜로 할 일 추가 (70) */
+.grp-add { display: inline-flex; align-items: center; gap: 8px; border: none; background: transparent; padding: 6px 0; margin: -6px 0; color: var(--ink); font: inherit; text-align: left; }
+.grp-add b { font-size: 15px; }
+.grp-plus { width: 22px; height: 22px; border-radius: 11px; background: var(--soft); color: var(--accent-text); display: inline-flex; align-items: center; justify-content: center; font-size: 16px; line-height: 1; font-weight: 400; }
