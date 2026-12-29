@@ -124,7 +124,8 @@
   const PEN = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>';
 
   // ---------- 화면 상태 ----------
-  const ui = { picked: today(), calMonth: today().slice(0, 7), calDay: today(), calSel: [], todoView: '날짜별', todoDay: today(), todoWeek: '', todoMonth: today().slice(0, 7), diaryDay: today(), homeTodo: '오늘' };
+  const ui = { picked: today(), calMonth: today().slice(0, 7), calDay: today(), calSel: [], todoView: '날짜별', todoDay: today(), todoWeek: '', todoMonth: today().slice(0, 7), diaryDay: today(), homeTodo: '오늘', tlDay: today(), tlView: '하루' };
+  let tlJump = true;
   const app = document.getElementById('app');
   const fab = document.getElementById('fab');
   const tab = () => (location.hash.replace('#', '') || 'today');
@@ -432,7 +433,7 @@
     return '매일';
   }
   const doneOn = (r, d) => !!(db.routineLog[d] || {})[r.id];
-  function viewRoutine() {
+  function routineList() {
     const t = today(); const ws = weekStart(t);
     const days = [...Array(7)].map((_, i) => addDays(ws, i));
     const passed = days.filter((d) => d <= t);
@@ -454,7 +455,6 @@
       return '';
     };
     return `
-      <header class="head"><div><p>이번 주</p><h1>루틴</h1></div></header>
       <div class="card ring-card">
         <div class="ring"><svg width="88" height="88" viewBox="0 0 88 88" role="img" aria-label="이번 주 달성률 ${Math.round(ratio * 100)}퍼센트"><circle cx="44" cy="44" r="38" fill="none" stroke="var(--soft)" stroke-width="8"/>${ratio > 0 ? `<circle cx="44" cy="44" r="38" fill="none" stroke="var(--accent)" stroke-width="8" stroke-linecap="round" stroke-dasharray="${(c * ratio).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 44 44)"/>` : ''}</svg><b>${Math.round(ratio * 100)}%</b></div>
         <div><div style="font-size:15px;font-weight:700">이번 주 달성률</div><div class="muted" style="line-height:1.5">오늘 루틴 ${dueToday.length}개 중 ${todayDone}개 완료</div></div>
@@ -464,12 +464,80 @@
         ${db.routines.length ? db.routines.map((r) => {
           const on = doneOn(r, t); const due = dueOn(r, t);
           return `<div class="card routine c-${catKey(r.cat)}">
-            <div class="routine-top"><button class="name" data-act="routine-edit" data-id="${r.id}"><b>${esc(r.name)}</b><span>${esc(freqText(r) + progress(r) + (r.when ? ' · ' + r.when : ''))}</span></button>
+            <div class="routine-top"><button class="name" data-act="routine-edit" data-id="${r.id}"><b>${esc(r.name)}</b><span>${esc(freqText(r) + (r.tStart ? ' · ' + r.tStart + (r.tEnd ? '–' + r.tEnd : '') : '') + progress(r) + (r.when ? ' · ' + r.when : ''))}</span></button>
             <button class="tick" data-act="routine-tick" data-id="${r.id}" aria-pressed="${on}" aria-label="${esc(r.name)} 오늘 완료"${due || on ? '' : ' style="opacity:.45"'}>${CHECK.replace('width="14" height="14"', 'width="18" height="18"')}</button></div>
             <div class="week-dots">${days.map((d) => `<div><i class="${doneOn(r, d) ? 'on' : ''} ${d === t ? 'today' : ''} ${d > t ? 'future' : ''} ${dueOn(r, d) ? '' : 'rest'}"></i>${WD[parse(d).getDay()]}</div>`).join('')}</div>
           </div>`;
         }).join('') : '<p class="empty">등록된 루틴이 없습니다.</p>'}
       </section>`;
+  }
+
+  // ---------- 타임라인 (시간표) ----------
+  const hm = (t) => (/^\d{2}:\d{2}$/.test(t || '') ? Number(t.slice(0, 2)) * 60 + Number(t.slice(3)) : null);
+  const TL_PX = 48; // 1시간 높이
+  function tlItems(d) {
+    const out = [], untimed = [], allday = [];
+    eventsOn(d).forEach((e) => {
+      const s = hm(e.start);
+      if (isMulti(e) || s === null) { allday.push(e); return; }
+      let en = hm(e.end); if (en === null || en <= s) en = Math.min(s + 60, 1440);
+      out.push({ kind: 'ev', s, e: en, o: e });
+    });
+    db.routines.filter((r) => dueOn(r, d)).forEach((r) => {
+      const s = hm(r.tStart);
+      if (s === null) { untimed.push(r); return; }
+      let en = hm(r.tEnd); if (en === null || en <= s) en = Math.min(s + 30, 1440);
+      out.push({ kind: 'rt', s, e: en, o: r });
+    });
+    out.sort((a, b) => a.s - b.s || b.e - a.e);
+    // 겹치는 블록은 나란히 놓아요
+    let group = [], gEnd = -1;
+    const flush = () => { const cols = []; group.forEach((it) => { let c = cols.findIndex((end) => end <= it.s); if (c < 0) { c = cols.length; cols.push(0); } cols[c] = it.e; it.col = c; }); group.forEach((it) => { it.cols = cols.length; }); group = []; };
+    out.forEach((it) => { if (it.s >= gEnd) { flush(); gEnd = -1; } group.push(it); gEnd = Math.max(gEnd, it.e); });
+    flush();
+    return { out, untimed, allday };
+  }
+  const tmText = (m) => pad(Math.floor(m / 60)) + ':' + pad(m % 60);
+  function tlBlock(it, d) {
+    const top = (it.s / 60) * TL_PX, h = Math.max(24, ((it.e - it.s) / 60) * TL_PX - 2);
+    const tall = h >= 42;
+    const w = 100 / it.cols, left = w * it.col;
+    const pos = `top:${top.toFixed(1)}px;height:${h.toFixed(1)}px;left:calc(${left}% + 2px);width:calc(${w}% - 4px)`;
+    if (it.kind === 'ev') {
+      const e = it.o;
+      return `<button class="tl-block c-${catKey(e.cat)}${tall ? ' tall' : ''}" style="${pos}" data-act="event-edit" data-id="${e.id}" data-occ="${e._occ || ''}"><span class="tl-t">${esc(e.title)}</span>${tall ? `<span class="tl-m">${tmText(it.s)}–${tmText(it.e)} · 일정</span>` : ''}</button>`;
+    }
+    const r = it.o; const on = doneOn(r, d);
+    return `<div class="tl-block c-${catKey(r.cat)}${tall ? ' tall' : ''}${on ? ' done' : ''}" style="${pos}"><button class="tl-name" data-act="routine-edit" data-id="${r.id}"><span class="tl-t">${esc(r.name)}</span>${tall ? `<span class="tl-m">${tmText(it.s)}–${tmText(it.e)} · 루틴</span>` : ''}</button><button class="tl-tick" data-act="routine-tick" data-id="${r.id}" data-date="${d}" aria-pressed="${on}" aria-label="${esc(r.name)} 완료">${CHECK}</button></div>`;
+  }
+  function viewRoutine() {
+    const d = ui.tlDay || today(); const t = today();
+    const list = ui.tlView === '루틴 목록';
+    const head = `<header class="head"><div>${dateJump('tlDay', d, 'head-date', true)}<h1>타임라인</h1></div>
+      <div class="head-actions">${d !== t ? `<button class="btn ghost back-today" data-act="tl-day" data-step="0">오늘로</button>` : ''}<button class="icon-btn" data-act="tl-day" data-step="-1" aria-label="이전 날"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><button class="icon-btn" data-act="tl-day" data-step="1" aria-label="다음 날"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></div></header>
+      <div class="seg" style="grid-template-columns:repeat(2, minmax(0, 1fr))">${['하루', '루틴 목록'].map((n) => `<button data-act="tl-view" data-view="${n}" aria-pressed="${(list ? '루틴 목록' : '하루') === n}">${n}</button>`).join('')}</div>`;
+    if (list) return head + routineList();
+    const { out, untimed, allday } = tlItems(d);
+    const rts = db.routines.filter((r) => dueOn(r, d)); const rdone = rts.filter((r) => doneOn(r, d)).length;
+    const hours = [...Array(25)].map((_, h) => `<div class="tl-hour" style="top:${h * TL_PX}px"><span>${pad(h)}:00</span></div>`).join('');
+    const nowM = new Date().getHours() * 60 + new Date().getMinutes();
+    const now = d === t ? `<div class="tl-now" style="top:${(nowM / 60 * TL_PX).toFixed(1)}px" id="tl-now"><span>${tmText(nowM)}</span></div>` : '';
+    const top = (allday.length || untimed.length) ? `<div class="card tl-side">
+        ${allday.length ? `<div class="tl-side-row"><span class="tl-side-h">종일</span><div class="tl-chips">${allday.map((e) => `<button class="chip c-${catKey(e.cat)}" data-act="event-edit" data-id="${e.id}" data-occ="${e._occ || ''}">${esc(e.title)}</button>`).join('')}</div></div>` : ''}
+        ${untimed.length ? `<div class="tl-side-row"><span class="tl-side-h">시간 미정</span><div class="tl-untimed">${untimed.map((r) => { const on = doneOn(r, d); return `<div class="tl-u c-${catKey(r.cat)}${on ? ' done' : ''}"><button class="tl-name" data-act="routine-edit" data-id="${r.id}"><span class="tl-t">${esc(r.name)}</span></button><button class="tl-tick" data-act="routine-tick" data-id="${r.id}" data-date="${d}" aria-pressed="${on}" aria-label="${esc(r.name)} 완료">${CHECK}</button></div>`; }).join('')}</div></div>` : ''}
+      </div>` : '';
+    return head + `<div class="row tl-sum"><span class="muted">루틴 ${rdone}/${rts.length} 완료</span></div>
+      ${top}${untimed.length ? '<p class="tl-hint">루틴을 눌러 시작 시간을 정하면 시간표에 놓입니다.</p>' : ''}
+      <div class="tl-scroll" id="tl-scroll"><div class="tl-grid" style="height:${24 * TL_PX}px">${hours}<div class="tl-lane">${out.map((it) => tlBlock(it, d)).join('')}</div>${now}</div></div>`;
+  }
+  // 시간표를 열면 지금 시각(다른 날은 첫 항목이나 07시) 근처로 내려가요
+  function tlScroll() {
+    const box = document.getElementById('tl-scroll'); if (!box) return;
+    const d = ui.tlDay || today();
+    let m = 7 * 60;
+    if (d === today()) m = new Date().getHours() * 60 + new Date().getMinutes() - 60;
+    else { const f = tlItems(d).out[0]; if (f) m = f.s - 30; }
+    box.scrollTop = Math.max(0, m / 60 * TL_PX);
   }
 
   // ---------- 일기 ----------
@@ -795,7 +863,9 @@
     if (cloud().state === 'signedOut' && !localStorage.getItem('lune:local') && t !== 'login') t = 'login';
     if (t === 'login' && cloud().state === 'signedIn') t = 'today';
     paintCats();
+    const tlBox = document.getElementById('tl-scroll'); const tlTop = tlBox ? tlBox.scrollTop : null;
     app.dataset.view = t; app.innerHTML = VIEWS[t]();
+    if (t === 'routine') { const box = document.getElementById('tl-scroll'); if (box) { if (tlJump || tlTop === null) tlScroll(); else box.scrollTop = tlTop; } tlJump = false; } else tlJump = true;
     document.querySelectorAll('.tabbar a').forEach((a) => { if (a.dataset.tab === t) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
     fab.hidden = !['today', 'calendar', 'todo', 'routine'].includes(t);
     fab.setAttribute('aria-label', { today: '일정 추가', calendar: '일정 추가', todo: '할 일 추가', routine: '루틴 추가' }[t] || '추가하기');
@@ -978,6 +1048,7 @@
       <div class="field"><span>반복 주기</span><div class="opt-grid" id="freq-types">${types.map(([v, l]) => `<label><input type="radio" name="ftype" value="${v}" ${f.type === v ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div></div>
       <div class="field" data-freq="days"><span>요일</span><div class="opt-grid">${[1, 2, 3, 4, 5, 6, 0].map((d) => `<label><input type="checkbox" name="fday" value="${d}" ${f.days.includes(d) ? 'checked' : ''}><span>${WD[d]}</span></label>`).join('')}</div></div>
       <label class="field" data-freq="interval week month"><span id="fn-label">횟수</span><input type="number" name="fn" min="1" max="31" value="${f.n}" inputmode="numeric"></label>
+      <div class="field-row"><label class="field"><span>시작 시간</span><input type="time" name="tStart" value="${esc(r.tStart || '')}"></label><label class="field"><span>끝 시간</span><input type="time" name="tEnd" value="${esc(r.tEnd || '')}"></label></div>
       <label class="field"><span>시작 날짜</span><input type="date" name="start" value="${esc(r.start || today())}"></label>
       <label class="field"><span>메모 (예: 아침, 자기 전)</span><input name="when" value="${esc(r.when)}" autocomplete="off"></label>
       <div class="field"><span>카테고리</span>${catOptions(r.cat)}</div>`,
@@ -986,7 +1057,8 @@
         const days = [...sheetForm.querySelectorAll('input[name=fday]:checked')].map((x) => Number(x.value));
         const type = form.ftype || 'daily';
         if (type === 'days' && !days.length) { alert('요일을 하나 이상 선택하세요.'); return false; }
-        const v = { name: form.name.trim(), when: form.when.trim(), cat: form.cat || '기본', start: form.start || today(), freq: { type, days, n: Math.max(1, Math.min(31, Number(form.fn) || 1)) } };
+        if (form.tStart && form.tEnd && form.tEnd <= form.tStart) { alert('끝 시간은 시작 시간보다 늦어야 합니다.'); return false; }
+        const v = { name: form.name.trim(), when: form.when.trim(), cat: form.cat || '기본', start: form.start || today(), tStart: form.tStart || '', tEnd: form.tStart ? form.tEnd || '' : '', freq: { type, days, n: Math.max(1, Math.min(31, Number(form.fn) || 1)) } };
         if (isNew) db.routines.push(Object.assign({ id: uid() }, v)); else Object.assign(r, v);
       },
       isNew ? null : () => { tomb(r.id); db.routines = db.routines.filter((x) => x.id !== r.id); });
@@ -1202,7 +1274,9 @@
       case 'sub-toggle': { const x = find(db.todos); const sb = subs(x).find((k) => k.id === el.dataset.sid); if (!sb) return; const o = el.dataset.occ; if (o && isRep(x)) { x.subOn = Object.assign({}, x.subOn); const m = x.subOn[o] = Object.assign({}, x.subOn[o]); if (m[sb.id]) delete m[sb.id]; else m[sb.id] = true; } else sb.done = !sb.done; save(); break; }
       case 'occ-skip': { const x = sheetCtx && sheetCtx.item; const o = sheetCtx && sheetCtx.occ; if (!x || !o) return; x.skip = (x.skip || []).filter((d) => d !== o).concat(o); if (x.doneOn) delete x.doneOn[o]; save(); sheet.close(); break; }
       case 'todo-new': if (el.dataset.date) ui.todoDay = el.dataset.date; todoSheet(null, el.dataset.period ? { period: el.dataset.period, pk: el.dataset.pk } : null); return;
-      case 'routine-tick': { const t = today(); const m = db.routineLog[t] = db.routineLog[t] || {}; m[id] = !m[id]; save(); break; }
+      case 'routine-tick': { const t = el.dataset.date || today(); const m = db.routineLog[t] = db.routineLog[t] || {}; m[id] = !m[id]; save(); break; }
+      case 'tl-day': { const st = Number(el.dataset.step); ui.tlDay = st === 0 ? today() : addDays(ui.tlDay || today(), st); tlJump = true; break; }
+      case 'tl-view': ui.tlView = el.dataset.view; tlJump = true; break;
       case 'routine-edit': routineSheet(find(db.routines)); return;
       case 'mood': { const d = ui.diaryDay; db.diary[d] = Object.assign(db.diary[d] || {}, readDiary(), { mood: el.dataset.mood }); save(); break; }
       case 'diary-open': saveDiary(); ui.diaryDay = el.dataset.date; window.scrollTo(0, 0); break;
@@ -1316,7 +1390,7 @@
   }
   document.addEventListener('change', (ev) => {
     const j = ev.target.dataset && ev.target.dataset.jump;
-    if (j && /^\d{4}-\d{2}-\d{2}$/.test(ev.target.value)) { if (j === 'diaryDay') saveDiary(); ui[j] = ev.target.value; if (j === 'picked') ui.weekOf = ev.target.value; render(); return; }
+    if (j && /^\d{4}-\d{2}-\d{2}$/.test(ev.target.value)) { if (j === 'diaryDay') saveDiary(); ui[j] = ev.target.value; if (j === 'picked') ui.weekOf = ev.target.value; if (j === 'tlDay') tlJump = true; render(); return; }
     if (ev.target.dataset && ev.target.dataset.move) { moveTodo(ev.target.dataset.move, ev.target.value); return; }
     if (ev.target.id === 'photo-pick' && ev.target.files.length) { addPhotos(ui.diaryDay, [...ev.target.files]); return; }
     if (ev.target.id !== 'import' || !ev.target.files[0]) return;
