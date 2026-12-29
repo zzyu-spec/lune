@@ -452,7 +452,7 @@ body.is-dragging #app { touch-action: none; }
 .tl-scroll { position: relative; height: calc(100dvh - 330px); min-height: 380px; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; background: var(--surface); border-radius: 18px; box-shadow: var(--shadow); }
 .tl-grid { position: relative; margin: 12px 0; }
 .tl-hour { position: absolute; left: 50px; right: 8px; height: 0; border-top: 1px solid var(--line); }
-.tl-hour span { position: absolute; left: -44px; top: -8px; width: 36px; text-align: right; font-size: 11px; line-height: 16px; color: var(--muted); }
+.tl-hour > span { position: absolute; left: -44px; top: -8px; width: 36px; text-align: right; font-size: 11px; line-height: 16px; color: var(--muted); }
 .tl-lane { position: absolute; left: 50px; right: 8px; top: 0; bottom: 0; }
 .tl-block { position: absolute; box-sizing: border-box; border: none; border-radius: 10px; background: var(--cbg); color: var(--cfg); padding: 2px 6px 2px 8px; display: flex; align-items: center; gap: 6px; text-align: left; overflow: hidden; font: inherit; z-index: 1; }
 button.tl-block { flex-direction: column; align-items: flex-start; justify-content: center; gap: 0; }
@@ -470,4 +470,4 @@ button.tl-block.tall { justify-content: flex-start; padding-top: 6px; }
 .done .tl-t { text-decoration: line-through; opacity: .75; }
 .tl-now { position: absolute; left: 50px; right: 0; height: 2px; margin-top: -1px; background: var(--sun); z-index: 2; pointer-events: none; }
 .tl-now::before { content: ''; position: absolute; left: -5px; top: -4px; width: 10px; height: 10px; border-radius: 5px; background: var(--sun); }
-.tl-now span { position: absolute; left: -48px; top: -8px; width: 38px; text-align: right; font-size: 11px; line-height: 16px; font-weight: 700; color: var(--sun); background: var(--surface); }
+.tl-now > span { position: absolute; left: -48px; top: -8px; width: 38px; text-align: right; font-size: 11px; line-height: 16px; font-weight: 700; color: var(--sun); background: var(--surface); }
