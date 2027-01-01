@@ -239,7 +239,7 @@
     return `<div class="event" role="button" tabindex="0" data-act="event-edit" data-id="${e.id}" data-occ="${e._occ || ''}">
       <div class="time"><b>${esc(isMulti(e) ? '여러 날' : e.start || '종일')}</b><span>${esc(isMulti(e) ? '' : e.end || '')}</span></div>
       <div class="bar"></div>
-      <div class="body"><div class="title">${esc(e.title)}</div>${memoLine(e.memo)}
+      <div class="body"><div class="title">${esc(e.title)}</div>${memoLine(e.memo, '', 'e:' + e.id)}
         <div class="meta"><span class="chip c-${catKey(e.cat)}">${esc(cn(e.cat))}</span>${isMulti(e) ? `<span>${esc(spanText(e))}</span>` : ''}${isRep(e) ? `<span>${esc(repText(e))}</span>` : ''}${e.place ? `<span>${esc(e.place)}</span>` : ''}</div></div>
     </div>`;
   }
@@ -341,11 +341,21 @@
     const href = /^www\./i.test(u) ? 'https://' + u : u;
     return `<a class="memo-link" href="${esc(href)}" target="_blank" rel="noopener noreferrer">${esc(u)}</a>${esc(tail)}`;
   }).join('');
-  const memoLine = (m, attrs) => (m && String(m).trim() ? `<div class="memo-line"${attrs ? ' ' + attrs : ''}>${linkify(String(m).trim())}</div>` : '');
+  const memoOpen = new Set();
+  const memoLine = (m, attrs, key) => {
+    if (!m || !String(m).trim()) return '';
+    const open = key && memoOpen.has(key);
+    return `<div class="memo-line${open ? ' open' : ''}"${attrs ? ' ' + attrs : ''}${key ? ` data-mkey="${esc(key)}"` : ''}><div class="memo-txt">${linkify(String(m).trim())}</div>${key ? `<button type="button" class="memo-more" data-act="memo-toggle" aria-expanded="${!!open}" hidden>${open ? '접기' : '펼치기'}</button>` : ''}</div>`;
+  };
+  const fitMemos = (root) => (root || document).querySelectorAll('.memo-line[data-mkey]').forEach((box) => {
+    const txt = box.querySelector('.memo-txt'), btn = box.querySelector('.memo-more'); if (!txt || !btn) return;
+    const lh = parseFloat(getComputedStyle(txt).lineHeight) || 19;
+    btn.hidden = !(txt.scrollHeight > lh * 2 + 2);
+  });
   function todoRow(x, d, compact) {
     const ss = subs(x); const n = ss.filter((sb) => subDone(x, sb)).length;
     const list = ss.length && !compact ? `<div class="subs">${ss.map((sb) => { const on = subDone(x, sb); return `<button class="sub ${on ? 'on' : ''}" data-act="sub-toggle" data-id="${x.id}" data-sid="${sb.id}" data-occ="${x._occ || ''}" aria-pressed="${on}"><span class="sub-box">${on ? CHECK : ''}</span><span class="sub-t">${esc(sb.title)}</span></button>`; }).join('')}</div>` : '';
-    return `<div class="todo-wrap todo-row ${x.done ? 'done' : ''}" data-tid="${x.id}"><button class="todo-tick" data-act="todo-toggle" data-id="${x.id}" data-occ="${x._occ || ''}" aria-pressed="${!!x.done}" aria-label="${esc(x.title)} ${x.done ? '완료 취소' : '완료'}"><span class="check">${CHECK}</span></button><div class="todo-main"><button class="txt" data-act="todo-edit" data-id="${x.id}" data-occ="${x._occ || ''}"><span class="tt">${esc(x.title)}</span>${ss.length && compact ? `<span class="sub-count">${n}/${ss.length}</span>` : ''}${todoMeta(x, d)}</button>${memoLine(x.memo, `data-act="todo-edit" data-id="${x.id}" data-occ="${x._occ || ''}"`)}${list}</div>${x.cat ? `<span class="chip todo-cat c-${tcatKey(x.cat)}">${esc(catLabel(x.cat))}</span>` : ''}</div>`;
+    return `<div class="todo-wrap todo-row ${x.done ? 'done' : ''}" data-tid="${x.id}"><button class="todo-tick" data-act="todo-toggle" data-id="${x.id}" data-occ="${x._occ || ''}" aria-pressed="${!!x.done}" aria-label="${esc(x.title)} ${x.done ? '완료 취소' : '완료'}"><span class="check">${CHECK}</span></button><div class="todo-main"><button class="txt" data-act="todo-edit" data-id="${x.id}" data-occ="${x._occ || ''}"><span class="tt">${esc(x.title)}</span>${ss.length && compact ? `<span class="sub-count">${n}/${ss.length}</span>` : ''}${todoMeta(x, d)}</button>${memoLine(x.memo, `data-act="todo-edit" data-id="${x.id}" data-occ="${x._occ || ''}"`, 't:' + x.id)}${list}</div>${x.cat ? `<span class="chip todo-cat c-${tcatKey(x.cat)}">${esc(catLabel(x.cat))}</span>` : ''}</div>`;
   }
   // 할 일 순서: 끌어서 정한 순서(ord)가 먼저, 아니면 카테고리 순서 → 추가한 순서 (새 할 일은 아래)
   function tOrder(list) {
@@ -881,6 +891,7 @@
     if (t === 'search') { const q = document.getElementById('search-q'); if (q && !ui.q) setTimeout(() => q.focus(), 60); }
     if (t === 'diary') { paintPhotos(); growDiary(app.querySelector('#diary-form textarea')); }
     liftPunct(app);
+    fitMemos(app);
     document.title = 'lune';
   }
   window.addEventListener('hashchange', () => { saveDiary(); render(); window.scrollTo(0, 0); });
@@ -1201,6 +1212,8 @@
   document.addEventListener('contextmenu', (ev) => { if (ev.target.closest && ev.target.closest(DRAG_SEL)) ev.preventDefault(); });
   document.addEventListener('click', (ev) => { if (drag.eat) { ev.stopPropagation(); ev.preventDefault(); drag.eat = false; } }, true);
 
+  let fitT = 0; window.addEventListener('resize', () => { clearTimeout(fitT); fitT = setTimeout(() => fitMemos(app), 150); });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => fitMemos(app));
   document.addEventListener('keydown', (ev) => {
     if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.matches && ev.target.matches('div[role="button"][data-act]')) { ev.preventDefault(); ev.target.click(); }
   });
@@ -1212,6 +1225,12 @@
     if (ev.target.closest('a.memo-link')) return;
     const el = ev.target.closest('[data-act]'); if (!el) return;
     const a = el.dataset.act, id = el.dataset.id;
+    if (a === 'memo-toggle') {
+      const box = el.closest('.memo-line'), key = box && box.dataset.mkey; if (!key) return;
+      const open = !memoOpen.has(key); if (open) memoOpen.add(key); else memoOpen.delete(key);
+      document.querySelectorAll('.memo-line[data-mkey]').forEach((b) => { if (b.dataset.mkey !== key) return; b.classList.toggle('open', open); const bt = b.querySelector('.memo-more'); if (bt) { bt.textContent = open ? '접기' : '펼치기'; bt.setAttribute('aria-expanded', String(open)); } });
+      return;
+    }
     const find = (arr) => arr.find((x) => x.id === id);
     switch (a) {
       case 'pick': ui.picked = el.dataset.date; if (el.classList.contains('back-today')) ui.weekOf = ui.picked; break;

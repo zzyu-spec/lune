@@ -476,3 +476,9 @@ button.tl-block.tall { justify-content: flex-start; padding-top: 6px; }
 .tl-now > span { position: absolute; left: -50px; top: -8px; width: 38px; text-align: right; font-size: 11px; line-height: 16px; font-weight: 700; color: var(--sun); background: var(--surface); }
 
 .field textarea[name="memo"] { resize: none; overflow: hidden; }
+
+/* 메모 접기·펼치기 (73) */
+.memo-line:not(.open) .memo-txt { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.memo-more { display: inline-block; position: relative; border: none; background: transparent; padding: 2px 0 0; margin: 0; font: inherit; font-size: 12px; font-weight: 700; line-height: 1.5; color: var(--accent-text); cursor: pointer; }
+.memo-more::after { content: ''; position: absolute; inset: -8px -12px; }
+.memo-more[hidden] { display: none; }
