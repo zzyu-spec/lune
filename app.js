@@ -236,12 +236,12 @@
       </section>`;
   }
   function eventCard(e) {
-    return `<button class="event" data-act="event-edit" data-id="${e.id}" data-occ="${e._occ || ''}">
+    return `<div class="event" role="button" tabindex="0" data-act="event-edit" data-id="${e.id}" data-occ="${e._occ || ''}">
       <div class="time"><b>${esc(isMulti(e) ? '여러 날' : e.start || '종일')}</b><span>${esc(isMulti(e) ? '' : e.end || '')}</span></div>
       <div class="bar"></div>
       <div class="body"><div class="title">${esc(e.title)}</div>${memoLine(e.memo)}
         <div class="meta"><span class="chip c-${catKey(e.cat)}">${esc(cn(e.cat))}</span>${isMulti(e) ? `<span>${esc(spanText(e))}</span>` : ''}${isRep(e) ? `<span>${esc(repText(e))}</span>` : ''}${e.place ? `<span>${esc(e.place)}</span>` : ''}</div></div>
-    </button>`;
+    </div>`;
   }
 
   // ---------- 캘린더 ----------
@@ -334,11 +334,18 @@
   // 작은 할 일: 반복 할 일은 날마다 따로 체크해요 (subOn)
   const subs = (x) => (Array.isArray(x.subs) ? x.subs : []);
   const subDone = (x, sb) => (x._occ ? !!((x.subOn || {})[x._occ] || {})[sb.id] : !!sb.done);
-  const memoLine = (m) => (m ? `<span class="memo-line">${esc(String(m).split('\n')[0])}</span>` : '');
+  const URL_RE = /(https?:\/\/[^\s<]+|www\.[^\s<]+)/gi;
+  const linkify = (t) => String(t).split(URL_RE).map((part, i) => {
+    if (i % 2 === 0) return esc(part);
+    const m = part.match(/^(.*?)([).,!?;:'"’”」』]*)$/); const u = m[1], tail = m[2];
+    const href = /^www\./i.test(u) ? 'https://' + u : u;
+    return `<a class="memo-link" href="${esc(href)}" target="_blank" rel="noopener noreferrer">${esc(u)}</a>${esc(tail)}`;
+  }).join('');
+  const memoLine = (m, attrs) => (m && String(m).trim() ? `<div class="memo-line"${attrs ? ' ' + attrs : ''}>${linkify(String(m).trim())}</div>` : '');
   function todoRow(x, d, compact) {
     const ss = subs(x); const n = ss.filter((sb) => subDone(x, sb)).length;
     const list = ss.length && !compact ? `<div class="subs">${ss.map((sb) => { const on = subDone(x, sb); return `<button class="sub ${on ? 'on' : ''}" data-act="sub-toggle" data-id="${x.id}" data-sid="${sb.id}" data-occ="${x._occ || ''}" aria-pressed="${on}"><span class="sub-box">${on ? CHECK : ''}</span><span class="sub-t">${esc(sb.title)}</span></button>`; }).join('')}</div>` : '';
-    return `<div class="todo-wrap todo-row ${x.done ? 'done' : ''}" data-tid="${x.id}"><button class="todo-tick" data-act="todo-toggle" data-id="${x.id}" data-occ="${x._occ || ''}" aria-pressed="${!!x.done}" aria-label="${esc(x.title)} ${x.done ? '완료 취소' : '완료'}"><span class="check">${CHECK}</span></button><div class="todo-main"><button class="txt" data-act="todo-edit" data-id="${x.id}" data-occ="${x._occ || ''}"><span class="tt">${esc(x.title)}</span>${ss.length && compact ? `<span class="sub-count">${n}/${ss.length}</span>` : ''}${memoLine(x.memo)}${todoMeta(x, d)}</button>${list}</div>${x.cat ? `<span class="chip todo-cat c-${tcatKey(x.cat)}">${esc(catLabel(x.cat))}</span>` : ''}</div>`;
+    return `<div class="todo-wrap todo-row ${x.done ? 'done' : ''}" data-tid="${x.id}"><button class="todo-tick" data-act="todo-toggle" data-id="${x.id}" data-occ="${x._occ || ''}" aria-pressed="${!!x.done}" aria-label="${esc(x.title)} ${x.done ? '완료 취소' : '완료'}"><span class="check">${CHECK}</span></button><div class="todo-main"><button class="txt" data-act="todo-edit" data-id="${x.id}" data-occ="${x._occ || ''}"><span class="tt">${esc(x.title)}</span>${ss.length && compact ? `<span class="sub-count">${n}/${ss.length}</span>` : ''}${todoMeta(x, d)}</button>${memoLine(x.memo, `data-act="todo-edit" data-id="${x.id}" data-occ="${x._occ || ''}"`)}${list}</div>${x.cat ? `<span class="chip todo-cat c-${tcatKey(x.cat)}">${esc(catLabel(x.cat))}</span>` : ''}</div>`;
   }
   // 할 일 순서: 끌어서 정한 순서(ord)가 먼저, 아니면 카테고리 순서 → 추가한 순서 (새 할 일은 아래)
   function tOrder(list) {
@@ -892,7 +899,7 @@
     liftPunct(sheetBody);
     onSave = save; onDelete = del || null;
     sheetDel.hidden = !del;
-    sheet.showModal();
+    sheet.showModal(); sheet.querySelectorAll('textarea[name="memo"]').forEach((t) => growMemo(t));
     const first = sheetBody.querySelector('input[type=text], input:not([type])');
     if (first && !sheetBody.querySelector('#bag-edit')) setTimeout(() => first.focus(), 50);
   }
@@ -1194,9 +1201,15 @@
   document.addEventListener('contextmenu', (ev) => { if (ev.target.closest && ev.target.closest(DRAG_SEL)) ev.preventDefault(); });
   document.addEventListener('click', (ev) => { if (drag.eat) { ev.stopPropagation(); ev.preventDefault(); drag.eat = false; } }, true);
 
+  document.addEventListener('keydown', (ev) => {
+    if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.matches && ev.target.matches('div[role="button"][data-act]')) { ev.preventDefault(); ev.target.click(); }
+  });
+  const growMemo = (t) => { t.style.height = 'auto'; t.style.height = t.scrollHeight + 2 + 'px'; };
+  document.addEventListener('input', (ev) => { if (ev.target.matches && ev.target.matches('textarea[name="memo"]')) growMemo(ev.target); });
   document.addEventListener('click', (ev) => {
     const jump = ev.target.closest('input[data-jump], input[data-move]');
     if (jump) { try { if (jump.showPicker) jump.showPicker(); } catch (e) { /* 휴대폰은 바로 열려요 */ } return; }
+    if (ev.target.closest('a.memo-link')) return;
     const el = ev.target.closest('[data-act]'); if (!el) return;
     const a = el.dataset.act, id = el.dataset.id;
     const find = (arr) => arr.find((x) => x.id === id);
