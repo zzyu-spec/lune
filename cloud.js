@@ -14,11 +14,12 @@ const HARU_PREFIX = '~harugyeol-key~';
 
 const fbApp = sdk.getApps().find((a) => a.name === 'lune') || sdk.initializeApp(CONFIG, 'lune');
 const auth = sdk.getAuth(fbApp);
+auth.languageCode = 'ko';
 const fdb = sdk.initializeFirestore(fbApp, {});
 
 const cloud = {
   state: 'loading', email: '', sync: '', error: '',
-  signIn, signOut: doSignOut, syncNow: () => push(),
+  signIn, signUp, resend, checkVerified, signOut: doSignOut, syncNow: () => push(), notice: '',
   idToken: () => (auth.currentUser ? auth.currentUser.getIdToken() : Promise.reject(new Error('로그인이 필요합니다.')))
 };
 window.luneCloud = cloud;
@@ -32,7 +33,10 @@ const setRev = (r) => { revision = r; localStorage.setItem(REV_KEY, String(r)); 
 const message = (e) => {
   const code = (e && e.code) || '';
   if (code.includes('invalid-credential') || code.includes('wrong-password') || code.includes('user-not-found')) return '이메일 또는 비밀번호가 올바르지 않습니다.';
-  if (code.includes('too-many-requests')) return '잠시 후 다시 시도하세요.';
+  if (code.includes('email-already-in-use')) return '이미 가입된 이메일입니다.';
+  if (code.includes('weak-password')) return '비밀번호는 6자 이상이어야 합니다.';
+  if (code.includes('invalid-email')) return '이메일 형식이 올바르지 않습니다.';
+  if (code.includes('too-many-requests')) return '요청이 많습니다. 잠시 후 다시 시도하세요.';
   if (code.includes('network')) return '인터넷 연결을 확인하세요.';
   if (code.includes('permission-denied')) return '서버 저장 권한이 없습니다. Firebase 규칙을 먼저 변경하세요.';
   return '문제가 발생했습니다. 잠시 후 다시 시도하세요.';
@@ -43,9 +47,49 @@ async function signIn(email, password) {
   try {
     await sdk.setPersistence(auth, sdk.browserLocalPersistence);
     const cred = await sdk.signInWithEmailAndPassword(auth, email, password);
-    if (!cred.user.emailVerified) { await sdk.signOut(auth); cloud.error = '이메일 인증을 완료한 계정만 사용할 수 있습니다.'; emit(); return false; }
+    if (!cred.user.emailVerified) { toVerify(cred.user, '이메일 인증이 완료되지 않았습니다. 메일의 링크로 인증한 뒤 인증 완료를 누르세요.'); return false; }
     return true;
   } catch (e) { cloud.error = message(e); emit(); return false; }
+}
+function toVerify(user, notice) {
+  cloud.state = 'verify'; cloud.email = user.email || ''; cloud.error = ''; cloud.notice = notice; emit();
+}
+async function signUp(email, password) {
+  cloud.error = ''; cloud.notice = '';
+  try {
+    await sdk.setPersistence(auth, sdk.browserLocalPersistence);
+    const cred = await sdk.createUserWithEmailAndPassword(auth, email, password);
+    try { await sdk.sendEmailVerification(cred.user); toVerify(cred.user, '인증 메일을 보냈습니다. 메일의 링크로 인증한 뒤 인증 완료를 누르세요.'); }
+    catch (e) { toVerify(cred.user, '가입은 완료되었지만 인증 메일을 보내지 못했습니다. 인증 메일 다시 보내기를 누르세요.'); }
+    return true;
+  } catch (e) { cloud.error = message(e); emit(); return false; }
+}
+async function resend() {
+  if (!auth.currentUser) return;
+  cloud.error = '';
+  try { await sdk.sendEmailVerification(auth.currentUser); cloud.notice = '인증 메일을 다시 보냈습니다.'; }
+  catch (e) { cloud.error = message(e); }
+  emit();
+}
+let checking = false;
+async function checkVerified(quiet) {
+  const user = auth.currentUser; if (!user || checking) return false;
+  checking = true; if (!quiet) cloud.error = '';
+  try {
+    await user.reload();
+    if (auth.currentUser && auth.currentUser.emailVerified) {
+      await auth.currentUser.getIdToken(true);
+      signedIn(auth.currentUser); return true;
+    }
+    if (!quiet) { cloud.error = '아직 인증되지 않았습니다. 메일의 링크를 누른 뒤 다시 시도하세요.'; emit(); }
+  } catch (e) { if (!quiet) { cloud.error = message(e); emit(); } }
+  finally { checking = false; }
+  return false;
+}
+function signedIn(user) {
+  if (cloud.state === 'signedIn') return;
+  cloud.state = 'signedIn'; cloud.email = user.email || ''; cloud.sync = '불러오는 중…'; cloud.notice = ''; cloud.error = '';
+  emit(); start();
 }
 async function doSignOut() {
   if (unsubscribe) unsubscribe(); unsubscribe = null;
@@ -143,7 +187,7 @@ async function resync() {
   } catch (e) { cloud.sync = message(e); emit(); }
 }
 function flush() { if (pushTimer) { clearTimeout(pushTimer); pushTimer = null; push(); } }
-document.addEventListener('visibilitychange', () => { if (document.hidden) { hiddenAt = Date.now(); flush(); } else resync(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { hiddenAt = Date.now(); flush(); } else { resync(); if (cloud.state === 'verify') checkVerified(true); } });
 window.addEventListener('pagehide', flush);
 window.addEventListener('focus', resync);
 window.addEventListener('online', resync);
@@ -165,11 +209,10 @@ function decodeKeys(v) {
 }
 
 auth.onAuthStateChanged((user) => {
-  if (user && user.emailVerified) {
-    cloud.state = 'signedIn'; cloud.email = user.email || ''; cloud.sync = '불러오는 중…';
-    emit(); start();
-  } else {
-    cloud.state = 'signedOut'; cloud.email = ''; cloud.sync = '';
+  if (user && user.emailVerified) signedIn(user);
+  else if (user) { if (cloud.state !== 'verify') toVerify(user, '이메일 인증이 완료되지 않았습니다. 메일의 링크로 인증한 뒤 인증 완료를 누르세요.'); }
+  else {
+    cloud.state = 'signedOut'; cloud.email = ''; cloud.sync = ''; cloud.notice = '';
     emit();
   }
 });

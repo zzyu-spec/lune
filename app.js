@@ -124,7 +124,7 @@
   const PEN = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>';
 
   // ---------- 화면 상태 ----------
-  const ui = { picked: today(), calMonth: today().slice(0, 7), calDay: today(), calSel: [], todoView: '날짜별', todoDay: today(), todoWeek: '', todoMonth: today().slice(0, 7), diaryDay: today(), homeTodo: '오늘', tlDay: today(), tlView: '하루' };
+  const ui = { picked: today(), calMonth: today().slice(0, 7), calDay: today(), calSel: [], todoView: '날짜별', todoDay: today(), todoWeek: '', todoMonth: today().slice(0, 7), diaryDay: today(), homeTodo: '오늘', loginMode: '로그인', tlDay: today(), tlView: '하루' };
   let tlJump = true;
   const app = document.getElementById('app');
   const fab = document.getElementById('fab');
@@ -587,15 +587,27 @@
   const cloud = () => window.luneCloud || { state: 'loading' };
   function viewLogin() {
     const c = cloud();
+    const err = c.error ? `<p class="login-msg err">${esc(c.error)}</p>` : '';
+    if (c.state === 'verify') return `
+      <header class="head"><div><p>이메일 인증</p><h1>lune</h1></div></header>
+      <div class="card section login-card">
+        <p class="login-mail">${esc(c.email)}</p>
+        ${c.notice ? `<p class="login-msg">${esc(c.notice)}</p>` : ''}${err}
+        <button class="btn primary" data-act="verify-check">인증 완료</button>
+        <button class="btn ghost" data-act="verify-resend">인증 메일 다시 보내기</button>
+      </div>
+      <button class="link-btn" data-act="verify-other" style="align-self:center">다른 계정으로 로그인</button>`;
+    const up = ui.loginMode === '회원가입';
     return `
-      <header class="head"><div><p>하루결 계정으로 로그인</p><h1>lune</h1></div></header>
-      <form class="card section" id="login-form">
-        <label class="field"><span>이메일</span><input type="email" name="email" autocomplete="username" required></label>
-        <label class="field"><span>비밀번호</span><input type="password" name="password" autocomplete="current-password" required></label>
-        ${c.error ? `<p class="muted" style="margin:0;color:var(--sun)">${esc(c.error)}</p>` : ''}
-        <button class="btn primary" type="submit">로그인</button>
+      <header class="head"><div><p>${up ? '회원가입' : '로그인'}</p><h1>lune</h1></div></header>
+      <div class="seg" style="grid-template-columns:repeat(2, minmax(0, 1fr))">${['로그인', '회원가입'].map((n) => `<button data-act="login-mode" data-mode="${n}" aria-pressed="${(up ? '회원가입' : '로그인') === n}">${n}</button>`).join('')}</div>
+      <form class="card section" id="login-form" data-mode="${up ? 'up' : 'in'}">
+        <label class="field"><span>이메일</span><input type="email" name="email" autocomplete="${up ? 'email' : 'username'}" required></label>
+        <label class="field"><span>비밀번호</span><input type="password" name="password" autocomplete="${up ? 'new-password' : 'current-password'}" minlength="6" required></label>
+        ${up ? '<label class="field"><span>비밀번호 확인</span><input type="password" name="password2" autocomplete="new-password" minlength="6" required></label>' : ''}
+        ${err}
+        <button class="btn primary" type="submit">${up ? '회원가입' : '로그인'}</button>
       </form>
-      <p class="muted" style="margin:0;text-align:center">로그인하면 여러 기기에서 같은 기록을 사용할 수 있습니다.</p>
       <button class="link-btn" data-act="skip-login" style="align-self:center">로그인 없이 사용</button>`;
   }
   function viewSettings() {
@@ -877,7 +889,7 @@
   function render() {
     if (holdLock) { holdPending = true; return; }
     let t = VIEWS[tab()] ? tab() : 'today';
-    if (cloud().state === 'signedOut' && !localStorage.getItem('lune:local') && t !== 'login') t = 'login';
+    if ((cloud().state === 'signedOut' || cloud().state === 'verify') && !localStorage.getItem('lune:local') && t !== 'login') t = 'login';
     if (t === 'login' && cloud().state === 'signedIn') t = 'today';
     paintCats();
     const tlBox = document.getElementById('tl-scroll'); const tlTop = tlBox ? tlBox.scrollTop : null;
@@ -1318,6 +1330,10 @@
       case 'photo-big': el.classList.toggle('big'); return;
       case 'cat-edit': catSheet(Number(el.dataset.i), el.dataset.kind); return;
       case 'cat-new': catSheet(null, el.dataset.kind); return;
+      case 'login-mode': ui.loginMode = el.dataset.mode; if (window.luneCloud) { window.luneCloud.error = ''; } break;
+      case 'verify-check': el.disabled = true; cloud().checkVerified().then((ok) => { if (ok) location.hash = '#today'; else render(); }); return;
+      case 'verify-resend': el.disabled = true; cloud().resend().then(render); return;
+      case 'verify-other': cloud().signOut().then(() => { ui.loginMode = '로그인'; render(); }); return;
       case 'skip-login': localStorage.setItem('lune:local', '1'); location.hash = '#today'; break;
       case 'go-login': localStorage.removeItem('lune:local'); location.hash = '#login'; break;
       case 'logout': if (!confirm('로그아웃하시겠습니까? 이 기기의 기록은 유지됩니다.')) return; localStorage.removeItem('lune:local'); cloud().signOut(); return;
@@ -1335,8 +1351,12 @@
   document.addEventListener('submit', (ev) => {
     if (ev.target.id === 'login-form') {
       ev.preventDefault();
-      const f = ev.target; const b = f.querySelector('button[type=submit]'); b.disabled = true; b.textContent = '로그인 중…';
-      cloud().signIn(f.email.value.trim(), f.password.value).then((ok) => { if (ok) location.hash = '#today'; else render(); });
+      const f = ev.target; const b = f.querySelector('button[type=submit]'); const up = f.dataset.mode === 'up';
+      const fe = f.elements;
+      if (up && fe.password.value !== fe.password2.value) { cloud().error = '비밀번호가 일치하지 않습니다.'; render(); return; }
+      b.disabled = true; b.textContent = up ? '가입 중…' : '로그인 중…';
+      const email = fe.email.value.trim();
+      (up ? cloud().signUp(email, fe.password.value) : cloud().signIn(email, fe.password.value)).then((ok) => { if (ok && !up) location.hash = '#today'; else render(); });
       return;
     }
     if (ev.target.id !== 'diary-form') return;

@@ -482,3 +482,9 @@ button.tl-block.tall { justify-content: flex-start; padding-top: 6px; }
 .memo-more { display: inline-block; position: relative; border: none; background: transparent; padding: 2px 0 0; margin: 0; font: inherit; font-size: 12px; font-weight: 700; line-height: 1.5; color: var(--accent-text); cursor: pointer; }
 .memo-more::after { content: ''; position: absolute; inset: -8px -12px; }
 .memo-more[hidden] { display: none; }
+
+/* 회원가입·이메일 인증 (74) */
+.login-msg { margin: 0; font-size: 13px; line-height: 1.5; color: var(--muted); }
+.login-msg.err { color: var(--sun); }
+.login-mail { margin: 0; font-size: 15px; font-weight: 700; overflow-wrap: anywhere; }
+.login-card .btn + .btn { margin-top: -2px; }
