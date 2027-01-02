@@ -256,7 +256,7 @@ h2 { margin: 0; font-size: 16px; font-weight: 700; }
 .todo-row.done .txt .todo-meta { text-decoration: none; }
 /* 공휴일 */
 .cell { height: auto; min-height: 50px; }
-.cell .hol { font-size: 9px; line-height: 1; color: var(--sun); max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.cell .hol { font-size: 10px; line-height: 1.2; letter-spacing: 0; word-spacing: normal; padding: 0 1px; box-sizing: border-box; color: var(--sun); max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .hol-line { margin: 0; font-size: 13px; color: var(--sun); }
 /* 일기 사진 */
 .diary-head { margin: 0; font-weight: 700; font-size: 15px; }
