@@ -599,7 +599,7 @@
       <button class="link-btn" data-act="verify-other" style="align-self:center">다른 계정으로 로그인</button>`;
     const up = ui.loginMode === '회원가입';
     return `
-      <header class="head"><div><p>${up ? '회원가입' : '로그인'}</p><h1>lune</h1></div></header>
+      <header class="head"><div><p>계정</p><h1>lune</h1></div></header>
       <div class="seg" style="grid-template-columns:repeat(2, minmax(0, 1fr))">${['로그인', '회원가입'].map((n) => `<button data-act="login-mode" data-mode="${n}" aria-pressed="${(up ? '회원가입' : '로그인') === n}">${n}</button>`).join('')}</div>
       <form class="card section" id="login-form" data-mode="${up ? 'up' : 'in'}">
         <label class="field"><span>이메일</span><input type="email" name="email" autocomplete="${up ? 'email' : 'username'}" required></label>
