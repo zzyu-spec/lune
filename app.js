@@ -2,10 +2,17 @@
   'use strict';
 
   // ---------- 기본 데이터 ----------
-  const DEFAULT_CATS = [
-    { name: '기본', color: '#7A7D92' }, { name: '약속', color: '#B0335E' }, { name: '알바', color: '#2C8A67' },
-    { name: '동아리', color: '#2A8494' }, { name: 'OTK', color: '#7B4BA8' }, { name: '강의', color: '#3A5694' }
-  ];
+  const DEFAULT_CATS = [{ name: '기본', color: '#7A7D92' }];
+  // 예전에 새 기기마다 기본으로 넣던 일정 카테고리 묶음이에요. 손대지 않은 그대로면 '기본' 하나로 줄여요.
+  const OLD_SEED = [['기본', '#7A7D92'], ['약속', '#B0335E'], ['알바', '#2C8A67'], ['동아리', '#2A8494'], ['OTK', '#7B4BA8'], ['강의', '#3A5694']];
+  function unseed(v) {
+    const c = v.categories;
+    if (!Array.isArray(c) || c.length !== OLD_SEED.length) return;
+    if (!c.every((x, i) => x && x.name === OLD_SEED[i][0] && String(x.color).toUpperCase() === OLD_SEED[i][1].toUpperCase())) return;
+    const used = [...(v.events || []), ...(v.routines || [])].some((x) => x && x.cat && x.cat !== '기본');
+    if (used) return;
+    v.categories = DEFAULT_CATS.map((x) => Object.assign({}, x));
+  }
   const DEFAULT_TCATS = [{ name: '기본', color: '#7A7D92' }];
   const cats = () => (db.categories && db.categories.length ? db.categories : DEFAULT_CATS);
   const tcats = () => (db.todoCats && db.todoCats.length ? db.todoCats : DEFAULT_TCATS);
@@ -63,7 +70,7 @@
   let db = load();
   setTimeout(() => remember(db), 0);
   function load() {
-    try { const d = JSON.parse(localStorage.getItem(KEY)); const v = d ? Object.assign(blank(), d) : blank(); if (!Array.isArray(v.categories) || !v.categories.length) v.categories = blank().categories; if (d && !(Array.isArray(d.todoCats) && d.todoCats.length)) delete v.todoCats; splitCats(v); migrateBag(v); return v; }
+    try { const d = JSON.parse(localStorage.getItem(KEY)); const v = d ? Object.assign(blank(), d) : blank(); if (!Array.isArray(v.categories) || !v.categories.length) v.categories = blank().categories; if (d && !(Array.isArray(d.todoCats) && d.todoCats.length)) delete v.todoCats; splitCats(v); unseed(v); migrateBag(v); return v; }
     catch (e) { return blank(); }
   }
   // 가방 속은 날마다 따로예요. 예전에 날짜 없이 쓰던 목록은 오늘 목록으로 옮겨요
@@ -1537,7 +1544,7 @@
   window.luneApp = {
     fixCats,
     get: () => JSON.parse(JSON.stringify(db)),
-    replace: (data, notify) => { db = Object.assign(blank(), data); migrateBag(db); remember(db); if (!(Array.isArray(data.todoCats) && data.todoCats.length)) { delete db.todoCats; splitCats(db); } save(notify !== false && notify); const typing = document.activeElement && document.activeElement.closest && document.activeElement.closest('#diary-form'); if (!sheet.open && !typing) render(); },
+    replace: (data, notify) => { db = Object.assign(blank(), data); migrateBag(db); remember(db); if (!(Array.isArray(data.todoCats) && data.todoCats.length)) { delete db.todoCats; splitCats(db); } unseed(db); save(notify !== false && notify); const typing = document.activeElement && document.activeElement.closest && document.activeElement.closest('#diary-form'); if (!sheet.open && !typing) render(); },
     merge: mergeData
   };
   window.addEventListener('lune-cloud', () => { if (!sheet.open) render(); });
